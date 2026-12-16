@@ -1,0 +1,693 @@
+% !TEX program = lualatex
+% ==============================================================================
+% Rapport de Projet — ArStemLLM
+% Master M2I — Module Ingénierie Linguistique — Semestre 3
+% Université Mohammed Premier — Faculté des Sciences — Oujda
+% Compilation recommandée : lualatex (support natif du français et de l'arabe).
+% ==============================================================================
+
+\documentclass[11pt,a4paper,oneside]{report}
+
+% --- Encodage, polices et support bilingue Français / Arabe ---
+\usepackage{iftex}
+\usepackage{fontspec}
+\usepackage[french]{babel}
+
+\setmainfont{Latin Modern Roman}
+\setsansfont{Arial}
+\setmonofont{Latin Modern Mono}[Scale=0.92]
+
+\ifLuaTeX
+    \newfontfamily\arabicfont[Script=Arabic,Renderer=HarfBuzz,Scale=1.06]{Arial}
+    \newcommand{\ar}[1]{\bgroup\textdir TRT\arabicfont #1\egroup}
+\else
+    \usepackage{bidi}
+    \newfontfamily\arabicfont[Script=Arabic,Scale=1.06]{Arial}
+    \newcommand{\ar}[1]{\RL{\arabicfont #1}}
+\fi
+
+% --- Mise en page et typographie ---
+\usepackage[top=1.9cm, bottom=1.9cm, left=2.0cm, right=2.0cm]{geometry}
+\usepackage{setspace}
+\setstretch{1.15}
+\usepackage{parskip}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.36em}
+
+% --- Couleurs académiques (alignées sur le modèle de la FSO) ---
+\usepackage{xcolor}
+\definecolor{PrimaryBlue}{HTML}{0B4878}
+\definecolor{TealAccent}{HTML}{0F6B8C}
+\definecolor{FsoBrown}{HTML}{9E5B40}
+\definecolor{SlateGray}{HTML}{475569}
+\definecolor{LightBg}{HTML}{F8FAFC}
+\definecolor{BorderGray}{HTML}{CBD5E1}
+\definecolor{CodeBg}{HTML}{F1F5F9}
+\definecolor{SuccessGreen}{HTML}{15803D}
+
+% --- Tableaux, figures, schémas et listes ---
+\usepackage{graphicx}
+\graphicspath{{../outputs/}{./}}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\setlist{itemsep=2pt, topsep=3pt, parsep=0pt}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, shapes.geometric, calc}
+\usepackage{listings}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+
+% --- En-têtes, pieds de page et titres ---
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[plainpages=false,pdfpagelabels,hidelinks]{hyperref}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{SlateGray}\textit{ArStemLLM — Stemmer Arabe par LLM \& Filtre Vocabulaire}}
+\fancyhead[R]{\small\color{SlateGray}\textit{Module Ingénierie Linguistique}}
+\fancyfoot[C]{\small\color{SlateGray}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+
+\fancypagestyle{plain}{
+    \fancyhf{}
+    \fancyfoot[C]{\small\color{SlateGray}\thepage}
+    \renewcommand{\headrulewidth}{0pt}
+}
+
+\titleformat{\chapter}[display]
+  {\normalfont\LARGE\bfseries\color{PrimaryBlue}}
+  {\chaptername\ \thechapter}{4pt}{\huge}
+\titlespacing*{\chapter}{0pt}{-26pt}{12pt}
+
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{PrimaryBlue}}
+  {\thesection}{0.8em}{}
+\titlespacing*{\section}{0pt}{9pt plus 2pt minus 1pt}{4pt plus 1pt}
+
+\titleformat{\subsection}
+  {\normalfont\large\bfseries\color{TealAccent}}
+  {\thesubsection}{0.8em}{}
+\titlespacing*{\subsection}{0pt}{6pt plus 2pt minus 1pt}{2pt plus 1pt}
+
+% --- Style des blocs de code et encadrés ---
+\lstset{
+    backgroundcolor=\color{CodeBg},
+    basicstyle=\ttfamily\footnotesize,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{BorderGray},
+    numbers=left,
+    numberstyle=\tiny\color{SlateGray},
+    keywordstyle=\color{PrimaryBlue}\bfseries,
+    commentstyle=\color{SuccessGreen}\itshape,
+    stringstyle=\color{FsoBrown},
+    showstringspaces=false,
+    xleftmargin=1.5em,
+    framexleftmargin=1.2em
+}
+
+\newtcolorbox{keybox}[1]{
+    colback=LightBg,
+    colframe=PrimaryBlue,
+    boxrule=0.8pt,
+    arc=4pt,
+    left=8pt, right=8pt, top=6pt, bottom=6pt,
+    title={\textbf{#1}},
+    fonttitle=\small\color{white},
+    coltitle=white,
+    colbacktitle=PrimaryBlue
+}
+
+% ==============================================================================
+\begin{document}
+
+% ------------------------------------------------------------------------------
+% PAGE DE GARDE (avec le logo officiel de la FSO : rapport/logo.jpg)
+% ------------------------------------------------------------------------------
+\begin{titlepage}
+    \thispagestyle{empty}
+    \centering
+
+    {\large\textbf{ROYAUME DU MAROC}}\\[0.35em]
+    {\Large\textbf{UNIVERSITÉ MOHAMMED PREMIER — OUJDA}}\\[0.35em]
+    {\large FACULTÉ DES SCIENCES}\\[0.25em]
+    {\normalsize DÉPARTEMENT D'INFORMATIQUE}
+
+    \vspace{0.9cm}
+
+    \includegraphics[width=3.2cm]{logo.jpg}
+
+    \vspace{0.9cm}
+
+    {\Large\textbf{\color{TealAccent}Master M2I — Module Ingénierie Linguistique — Semestre 3}}
+
+    \vspace{0.8cm}
+
+    \rule{\textwidth}{1.3pt}\\[0.65cm]
+
+    {\Huge\textbf{\color{PrimaryBlue}RAPPORT DE PROJET}}\\[0.55cm]
+
+    {\LARGE\textbf{ArStemLLM — Stemmer Arabe basé sur un LLM}}\\[0.25cm]
+    {\LARGE\textbf{Fine-Tuné (QLoRA) avec Filtre par Vocabulaire}}
+
+    \vspace{0.6cm}
+    \rule{\textwidth}{1.3pt}
+
+    \vfill
+
+    \begin{minipage}[t]{0.48\textwidth}
+        \raggedright
+        {\large\textbf{\color{PrimaryBlue}Réalisé par :}}\\[0.6em]
+        {\large Bensaadoun Aymane}\\[0.3em]
+        {\large Genin Amine}
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.48\textwidth}
+        \raggedleft
+        {\large\textbf{\color{PrimaryBlue}Encadré par :}}\\[0.6em]
+        {\large Pr. Azzeddine Mazroui}
+    \end{minipage}
+
+    \vspace{0.9cm}
+    {\small\color{SlateGray}Année Universitaire 2025--2026}
+\end{titlepage}
+
+% ------------------------------------------------------------------------------
+% RÉSUMÉ, REMERCIEMENTS & TABLE DES MATIÈRES
+% ------------------------------------------------------------------------------
+\pagenumbering{roman}
+
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+
+En traitement automatique des langues (TAL), le \textit{stemming} (ou racinisation) consiste à retrouver le radical d'un mot en retirant ses préfixes et ses suffixes. Pour l'arabe, cette tâche est difficile car plusieurs petits mots (comme « et », « le », « pour » ou les pronoms) se collent directement au mot de base, souvent sans voyelles. Les méthodes classiques qui appliquent uniquement des règles fixes coupent fréquemment trop de lettres et abîment le mot.
+
+Dans ce projet, nous présentons \textbf{ArStemLLM}, un outil simple et précis qui combine l'intelligence d'un modèle de langage (\texttt{Qwen/Qwen2.5-1.5B-Instruct}) avec une vérification claire. Le modèle est entraîné sur un jeu de données de 200\,000 mots arabes (\texttt{dataset\_200k\_mots.tsv}) grâce à la technique \textbf{QLoRA}, qui permet de l'entraîner sur un PC équipé d'une carte graphique de 8 Go de mémoire. Pour chaque mot, le modèle renvoie une découpe lisible au format JSON : \texttt{prefixe}, \texttt{stem} et \texttt{suffixe}.
+
+Pour éviter toute erreur de copie ou toute invention du modèle, nous ajoutons ensuite un \textbf{filtre en aval par vocabulaire}. Ce filtre vérifie simplement deux choses : (1) en recollant le préfixe, le stem et le suffixe, on retrouve exactement le mot de départ ; (2) le stem proposé existe bien dans un dictionnaire de 44\,053 stems extraits de tout le jeu d'entraînement. Si l'une des deux règles échoue, le système utilise un outil de secours à base de règles et indique clairement la raison du refus (\texttt{reconstruction} ou \texttt{hors\_vocabulaire}).
+
+Les tests réalisés sur 1\,000 mots montrent que notre solution complète atteint \textbf{89,00\,\%} d'exactitude sur le stem et \textbf{88,10\,\%} sur la découpe complète, contre \textbf{64,70\,\%} pour la méthode à règles seule et \textbf{84,30\,\%} pour le modèle sans filtre, tout en supprimant totalement les sorties invalides (\textbf{0,00\,\%}). Une interface web réalisée avec Streamlit permet enfin de tester le système en direct et de consulter tous les résultats.
+
+\vspace{0.6em}
+\textbf{Mots-clés :} Stemming arabe, Découpage de mots, Modèle de langage (LLM), Qwen2.5, QLoRA, Filtre par vocabulaire, Ingénierie Linguistique.
+
+\vspace{1.2em}
+\section*{Remerciements}
+Nous remercions chaleureusement notre professeur et encadrant, \textbf{Pr. Azzeddine Mazroui}, pour son aide, sa disponibilité et ses précieux conseils tout au long de ce projet réalisé dans le cadre du module \textit{Ingénierie Linguistique} (Master M2I, Faculté des Sciences d'Oujda).
+
+\newpage
+\tableofcontents
+
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% ==============================================================================
+% CHAPITRE 1 : INTRODUCTION GÉNÉRALE ET PROBLÉMATIQUE
+% ==============================================================================
+\chapter{Introduction générale et Problématique}
+
+\section{Pourquoi le stemming est-il important pour l'arabe ?}
+La langue arabe est parlée par plus de 400 millions de personnes dans le monde, mais son traitement informatique reste plus difficile que celui du français ou de l'anglais. En arabe, les textes courants sont écrits sans voyelles courtes, et un seul mot écrit peut regrouper plusieurs éléments grammaticaux collés ensemble : une conjonction (« et »), une préposition (« pour », « dans »), l'article « le », le mot principal (le \textit{stem}) et un pronom à la fin (« son », « leur », « nous »).
+
+Le \textbf{stemming} a pour but de séparer ces éléments pour retrouver le mot de base (\textit{stem}). Cette étape est indispensable dans de nombreuses applications :
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Les moteurs de recherche :} retrouver un document même si le mot recherché apparaît sous une autre forme (avec « et », « le », ou au pluriel).
+    \item \textbf{La classification de textes et l'analyse de documents :} regrouper les mots d'une même famille pour réduire la taille du vocabulaire.
+    \item \textbf{La traduction automatique et les assistants intelligents :} mieux comprendre le sens exact de chaque mot.
+\end{itemize}
+
+\section{Les difficultés rencontrées par les méthodes classiques}
+En arabe, un mot complet s'écrit souvent sous la forme suivante :
+
+\begin{center}
+\textbf{Mot complet} \;=\; \textbf{Préfixes} \;+\; \textbf{Stem (mot de base)} \;+\; \textbf{Suffixes}
+\end{center}
+
+Voici trois exemples concrets tirés de notre base de données :
+\begin{itemize}[leftmargin=1.5em]
+    \item Le mot \ar{ولينصرن} se découpe en préfixe \ar{و+ل}, stem \ar{ينصر} et suffixe \ar{ن}.
+    \item Le mot \ar{التايوانية} se découpe en article \ar{ال}, stem \ar{تايواني} et marque du féminin \ar{ة}.
+    \item Le mot \ar{للطاقة} se découpe en préfixe \ar{لل} suivi du stem \ar{طاقة}.
+\end{itemize}
+
+Les programmes traditionnels utilisent des listes fixes de préfixes et de suffixes et coupent les bords du mot de façon mécanique. Cette approche pose trois problèmes fréquents :
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Couper trop loin (sur-stemming) :} lorsque la première ou la dernière lettre d'un mot ressemble à un préfixe ou un suffixe (par exemple un mot commençant par \ar{و} ou se terminant par \ar{ة}), l'outil à règles l'enlève par erreur et détruit le radical.
+    \item \textbf{Ne pas couper assez (sous-stemming) :} si une combinaison de préfixes est rare ou inhabituelle, elle reste attachée au radical.
+    \item \textbf{Erreurs d'orthographe dans les modèles IA :} un modèle de langage libre peut parfois oublier une lettre, ajouter une lettre ou produire une réponse mal formatée.
+\end{enumerate}
+
+\section{L'idée du projet ArStemLLM}
+Pour dépasser ces limites, notre projet \textbf{ArStemLLM} associe la compréhension linguistique d'un petit modèle de langage moderne (\texttt{Qwen/Qwen2.5-1.5B-Instruct}) à une vérification simple et transparente. Au lieu d'utiliser des formules probabilistes complexes ou de relancer plusieurs fois le modèle, nous gardons uniquement un contrôle clair après la réponse du modèle.
+
+\begin{keybox}{Les 4 objectifs principaux d'ArStemLLM}
+\begin{enumerate}[leftmargin=1.3em, itemsep=2pt]
+    \item \textbf{Adapter un modèle IA compact} sur 200\,000 mots arabes à l'aide de la méthode \textbf{QLoRA}, de façon à pouvoir l'entraîner sur un ordinateur personnel (GPU 8 Go).
+    \item \textbf{Mettre en place un filtre simple et explicable} basé sur deux règles claires : la reconstruction exacte du mot et la vérification dans un dictionnaire de 44\,053 stems.
+    \item \textbf{Comparer objectivement les résultats} entre trois approches (règles seules, modèle seul, modèle + filtre vocabulaire) sur 1\,000 mots de test.
+    \item \textbf{Fournir un outil complet prêt à l'emploi} avec une application web Streamlit, des scripts automatisés et le modèle entraîné déjà inclus dans le dépôt Git.
+\end{enumerate}
+\end{keybox}
+
+\begin{table}[H]
+\centering
+\caption{Comparaison simple entre les méthodes classiques et notre approche ArStemLLM.}
+\label{tab:positioning}
+\small
+\begin{tabularx}{\textwidth}{lXXX}
+\toprule
+\textbf{Critère} & \textbf{Stemmers à racines (Khoja)} & \textbf{Light Stemmers (Light10)} & \textbf{ArStemLLM (notre projet)} \\
+\midrule
+Fonctionnement & Retire les affixes et cherche un modèle de racine & Coupe automatiquement les débuts et fins de mots connus & Modèle Qwen2.5 spécialisé + vérification par dictionnaire \\
+Risque de couper le mot & Élevé sur les noms propres et mots courants & Élevé (coupe dès qu'une lettre ressemble à un affixe) & Faible (le modèle apprend le contexte interne du mot) \\
+Mot reconstruit intact & Pas toujours garanti & Garanti & \textbf{Garanti à 100\,\%} (règle + outil de secours) \\
+Clarté de la décision & Règles fixes & Règles fixes & \textbf{Totale} (raison affichée : \texttt{reconstruction} / \texttt{hors\_vocabulaire}) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ==============================================================================
+% CHAPITRE 2 : ARCHITECTURE GLOBALE ET PRÉPARATION DES DONNÉES
+% ==============================================================================
+\chapter{Architecture du projet et Préparation des données}
+
+\section{Organisation générale du projet}
+Pour que le projet soit facile à comprendre, à maintenir et à tester par notre encadrant, nous avons séparé chaque étape dans un fichier Python dédié. La Figure~\ref{fig:arch} montre comment les données circulent du fichier brut jusqu'à l'interface web.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.85cm and 1.05cm,
+    box/.style={rectangle, rounded corners=4pt, draw=PrimaryBlue, fill=LightBg, thick, align=center, minimum width=3.5cm, minimum height=0.95cm, font=\small},
+    data/.style={rectangle, rounded corners=2pt, draw=FsoBrown, fill=FsoBrown!8, thick, align=center, minimum width=3.2cm, minimum height=0.8cm, font=\footnotesize\ttfamily},
+    proc/.style={rectangle, rounded corners=4pt, draw=TealAccent, fill=TealAccent!10, thick, align=center, minimum width=3.4cm, minimum height=0.9cm, font=\small\bfseries},
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, color=PrimaryBlue}
+]
+    \node[data] (tsv) {data/dataset\_200k\_mots.tsv\\(200\,000 mots arabes)};
+    \node[proc, right=of tsv] (prep) {src/prepare\_data.py\\Nettoyage + Découpage};
+    \node[data, right=of prep] (splits) {train / val / test .jsonl\\+ config/affixes.json};
+
+    \node[proc, below=of splits, xshift=-2.3cm] (train) {src/train.py\\Entraînement QLoRA};
+    \node[proc, below=of splits, xshift=2.3cm] (vocab) {src/build\_vocab.py\\Création du vocabulaire};
+
+    \node[data, below=of train] (lora) {outputs/arstemllm-lora/\\Modèle entraîné};
+    \node[data, below=of vocab] (vtxt) {config/vocab\_stems.txt\\(44\,053 stems)};
+
+    \node[proc, below=1.05cm of $(lora)!0.5!(vtxt)$] (infer) {src/inference.py + src/filter\_layer.py\\Prédiction par lots + validation (2 règles)};
+
+    \node[box, below=of infer, xshift=-3.2cm] (app) {\textbf{app.py}\\Interface Web Streamlit};
+    \node[box, below=of infer, xshift=3.2cm] (eval) {\textbf{src/evaluate.py}\\Évaluation et graphiques};
+
+    \draw[arrow] (tsv) -- (prep);
+    \draw[arrow] (prep) -- (splits);
+    \draw[arrow] (splits.south) -- ++(0,-0.35) -| (train.north);
+    \draw[arrow] (splits.south) -- ++(0,-0.35) -| (vocab.north);
+    \draw[arrow] (train) -- (lora);
+    \draw[arrow] (vocab) -- (vtxt);
+    \draw[arrow] (lora.south) -- ++(0,-0.35) -| (infer.north);
+    \draw[arrow] (vtxt.south) -- ++(0,-0.35) -| (infer.north);
+    \draw[arrow] (infer.south) -- ++(0,-0.35) -| (app.north);
+    \draw[arrow] (infer.south) -- ++(0,-0.35) -| (eval.north);
+\end{tikzpicture}
+\caption{Vue d'ensemble des fichiers et des étapes du projet ArStemLLM.}
+\label{fig:arch}
+\end{figure}
+
+Chaque fichier joue un rôle précis :
+\begin{itemize}[leftmargin=1.5em]
+    \item \texttt{src/prepare\_data.py} : nettoie le fichier de départ, crée les jeux d'entraînement, de validation et de test, et extrait la liste des préfixes et suffixes fréquents.
+    \item \texttt{src/train.py} : entraîne le modèle Qwen2.5-1.5B-Instruct avec la méthode QLoRA.
+    \item \texttt{src/build\_vocab.py} : rassemble tous les stems distincts du jeu d'entraînement dans \texttt{config/vocab\_stems.txt}.
+    \item \texttt{src/filter\_layer.py} : vérifie la réponse du modèle (reconstruction + vocabulaire) et applique l'outil de secours à base de règles en cas d'erreur.
+    \item \texttt{src/inference.py} : charge le modèle et le vocabulaire et analyse les mots (seuls ou par paquets).
+    \item \texttt{src/evaluate.py} : mesure les performances des trois systèmes et trace les graphiques de comparaison.
+    \item \texttt{app.py} et \texttt{scripts/run\_all.ps1} : interface web interactive et script lançant tout le pipeline sous Windows.
+\end{itemize}
+
+\section{Nettoyage et découpage du jeu de données}
+Le fichier source \texttt{data/dataset\_200k\_mots.tsv} regroupe exactement \textbf{200\,000 mots arabes} avec leur découpe de référence (\texttt{mot}, \texttt{prefixe}, \texttt{stem}, \texttt{suffixe}). Avant d'entraîner le modèle, le script \texttt{src/prepare\_data.py} applique quatre vérifications :
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Supprimer les lignes vides :} aucune ligne ne doit avoir un mot ou un stem manquant.
+    \item \textbf{Supprimer les doublons :} un même mot ne doit pas apparaître deux fois, pour éviter qu'un mot du test se retrouve aussi dans l'entraînement.
+    \item \textbf{Vérifier l'alphabet arabe :} le stem ne doit contenir que de vraies lettres arabes.
+    \item \textbf{Vérifier la reconstruction :} en collant le préfixe, le stem et le suffixe (sans le signe \texttt{+}), on doit toujours retrouver exactement le mot d'origine.
+\end{enumerate}
+
+Les 200\,000 mots valides sont ensuite mélangés avec une graine fixe (\texttt{seed=42}) pour que l'expérience soit toujours reproductible, puis séparés en trois parties : \textbf{90\,\%} pour l'entraînement, \textbf{5\,\%} pour la validation et \textbf{5\,\%} pour le test final.
+
+\begin{table}[H]
+\centering
+\caption{Contenu des trois parties du jeu de données ArStemLLM.}
+\label{tab:dataset_stats}
+\small
+\begin{tabularx}{\textwidth}{Xrrrrr}
+\toprule
+\textbf{Jeu de données} & \textbf{Nombre de mots} & \textbf{Avec préfixe} & \textbf{Avec suffixe} & \textbf{Long. mot} & \textbf{Long. stem} \\
+\midrule
+Entraînement (\texttt{train.jsonl}) & 180\,000 & 69,67\,\% & 54,21\,\% & 6,67 car. & 4,60 car. \\
+Validation (\texttt{val.jsonl})     & 10\,000  & 69,57\,\% & 53,96\,\% & 6,65 car. & 4,57 car. \\
+Test (\texttt{test.jsonl})          & 10\,000  & 70,49\,\% & 54,48\,\% & 6,71 car. & 4,61 car. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+On remarque que les trois jeux ont presque exactement les mêmes proportions : environ 70\,\% des mots ont au moins un préfixe et 54\,\% ont au moins un suffixe.
+
+\section{Format des exemples et extraction des affixes}
+Pour entraîner le modèle de langage comme un assistant, chaque mot est transformé en petit dialogue à trois messages :
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Consigne (system) :} \textit{« Tu es un stemmer arabe. Donne la segmentation du mot sous forme JSON. »}
+    \item \textbf{Question (user) :} le mot arabe à analyser, par exemple \ar{ولازدحامك}.
+    \item \textbf{Réponse attendue (assistant) :} une chaîne JSON courte sans espaces :\\
+    \texttt{\{"prefixe":"}\ar{و+ل}\texttt{","stem":"}\ar{ازدحام}\texttt{","suffixe":"}\ar{ك}\texttt{"\}}.
+\end{itemize}
+
+En même temps, le script relève dans le jeu d'entraînement uniquement (et jamais dans le test) les préfixes et suffixes apparaissant au moins 10 fois. Il obtient ainsi \textbf{31 préfixes} et \textbf{67 suffixes} qu'il sauvegarde dans \texttt{config/affixes.json}. Ce fichier servira ensuite à l'outil à base de règles.
+
+% ==============================================================================
+% CHAPITRE 3 : FINE-TUNING DU LLM PAR QLORA
+% ==============================================================================
+\chapter{Entraînement du modèle de langage (QLoRA)}
+
+\section{Pourquoi choisir Qwen2.5-1.5B-Instruct ?}
+Nous avons choisi le modèle \textbf{\texttt{Qwen/Qwen2.5-1.5B-Instruct}} pour deux raisons pratiques :
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Bonne maîtrise de l'arabe et du JSON :} ce modèle connaît très bien l'alphabet arabe et sait répondre directement dans un format structuré comme le JSON.
+    \item \textbf{Taille raisonnable :} avec 1,5 milliard de paramètres, il est suffisamment léger pour être entraîné et utilisé sur un ordinateur équipé d'une carte graphique grand public de 8 Go de mémoire vidéo (NVIDIA RTX 4060).
+\end{itemize}
+
+\section{Comment fonctionne l'entraînement léger QLoRA ?}
+Entraîner entièrement un modèle de 1,5 milliard de paramètres demanderait normalement beaucoup de mémoire GPU. Pour contourner ce problème dans \texttt{src/train.py}, nous utilisons deux astuces simples regroupées sous le nom \textbf{QLoRA} :
+
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Compression en 4 bits :} le modèle de base est chargé en mémoire sous une forme compressée (4 bits NF4) et ses poids d'origine restent figés. Cela divise par près de 4 la mémoire nécessaire.
+    \item \textbf{Petits adaptateurs LoRA :} au lieu de modifier tout le modèle, on ajoute de petits modules légers sur les couches internes du modèle (rang $r = 32$, facteur $\alpha = 64$). Ce sont uniquement ces petits modules que l'on entraîne, et le résultat final ne pèse que \textbf{140,92 Mo} dans \texttt{outputs/arstemllm-lora/}.
+\end{enumerate}
+
+De plus, pendant l'entraînement, le script détecte automatiquement les capacités du GPU pour choisir le meilleur format de calcul (\texttt{bfloat16} sur RTX 4060, ou \texttt{float16} sur carte plus ancienne).
+
+\section{Apprendre uniquement sur la réponse JSON}
+Lors de l'apprentissage, nous ne voulons pas que le modèle perde du temps à mémoriser la phrase de consigne (\textit{« Tu es un stemmer arabe... »}). La fonction \texttt{tokenize\_assistant\_only()} masque donc toute la partie consigne et le mot de question avec une valeur spéciale (\texttt{-100}) ignorée pendant le calcul de l'erreur. Le modèle est ainsi corrigé \textbf{uniquement} sur la réponse JSON qu'il doit produire.
+
+\section{Déroulement et résultats de l'entraînement}
+Le Tableau~\ref{tab:train_params} résume les réglages et les mesures réelles enregistrées dans \texttt{outputs/training\_log.csv} lors de l'entraînement sur GPU.
+
+\begin{table}[H]
+\centering
+\caption{Réglages et bilan de l'entraînement QLoRA réalisé.}
+\label{tab:train_params}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+\textbf{Élément} & \textbf{Valeur / Observation} \\
+\midrule
+Modèle de base & \texttt{Qwen/Qwen2.5-1.5B-Instruct} (compressé en 4 bits) \\
+Adaptateur LoRA & Rang $r = 32$, $\alpha = 64$, dropout $= 0{,}05$ \\
+Durée et rythme & 1\,875 étapes (1 époque, 17,87 mots/seconde, environ 56 minutes) \\
+Longueur max & 64 tokens par exemple (suffisant pour un mot et son JSON) \\
+Erreur d'entraînement & Descend de \textbf{0,5296} (étape 50) à \textbf{0,0312} (étape 1850) \\
+Erreur de validation & \textbf{0,03652} à l'étape 1000 (meilleur modèle sauvegardé) \\
+Précision sur les caractères & \textbf{99,01\,\%} des tokens de la réponse JSON sont prédits exactement \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La Figure~\ref{fig:loss_curve} montre l'évolution de l'erreur au fil de l'entraînement. On constate que le modèle comprend très vite le format JSON dès les 150 premières étapes (l'erreur passe de 0,53 à 0,07), puis continue de s'améliorer régulièrement jusqu'à la fin sans sur-apprentissage, car l'erreur sur les mots de validation reste très basse (0,03652).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{loss_curve.png}
+    \caption{Diminution de l'erreur pendant l'entraînement et sur la validation (générée par \texttt{src/train.py}).}
+    \label{fig:loss_curve}
+\end{figure}
+
+% ==============================================================================
+% CHAPITRE 4 : COUCHE DE FILTRAGE EN AVAL PAR VOCABULAIRE
+% ==============================================================================
+\chapter{Le filtre en aval par vocabulaire}
+
+\section{Pourquoi avoir simplifié le filtre ?}
+Dans une première version du projet, nous avions imaginé un système de filtrage complexe à trois niveaux avec des calculs de scores de confiance, un seuil à calibrer et plusieurs essais successifs quand le modèle hésitait. Ce système rendait le programme plus lent, plus difficile à régler et moins clair à expliquer.
+
+Nous avons donc décidé de simplifier totalement cette couche pour ne garder qu'un \textbf{filtre en aval simple, rapide et transparent} : le modèle génère une seule réponse par mot, puis on la vérifie en la comparant à un vocabulaire connu. Cela rend le système immédiat à comprendre et supprime presque tout temps d'attente supplémentaire.
+
+\section{Construction du dictionnaire des stems (src/build\_vocab.py)}
+Le script \texttt{src/build\_vocab.py} fabrique la liste de tous les stems valides :
+\begin{enumerate}[leftmargin=1.5em]
+    \item Il lit \textbf{tous} les 180\,000 mots du fichier d'entraînement \texttt{data/train.jsonl} (même si l'on n'entraîne le LLM que sur une partie, le vocabulaire lit toujours tout le train).
+    \item Il enlève les doublons, trie les stems et les sauvegarde dans \texttt{config/vocab\_stems.txt} (un stem par ligne), soit \textbf{44\,053 stems différents}.
+    \item Dès le démarrage de l'application ou de l'évaluation, ce fichier est chargé en mémoire vive pour que chaque vérification soit quasi instantanée.
+\end{enumerate}
+
+Pour savoir si ce dictionnaire couvre bien de nouveaux mots jamais vus pendant l'entraînement, le script teste automatiquement la présence des stems du fichier de validation \texttt{data/val.jsonl} (10\,000 mots) :
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{9\,791 mots sur 10\,000} ont leur stem présent dans le vocabulaire, soit une couverture de \textbf{97,91\,\%}.
+    \item En ne comptant que les stems distincts, \textbf{8\,679 sur 8\,874} sont couverts, soit \textbf{97,80\,\%}.
+\end{itemize}
+Presque 98\,\% des mots inédits ont donc déjà leur radical dans ce vocabulaire, ce qui en fait un excellent contrôle qualité contre les coupures abusives.
+
+\section{Les deux règles de validation (src/filter\_layer.py)}
+La fonction \texttt{validate(word, prediction, vocab)} vérifie la sortie du LLM en appliquant uniquement \textbf{deux règles simples} :
+
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Règle 1 — Reconstruction exacte :} la réponse doit être un JSON valide (\texttt{prefixe}, \texttt{stem}, \texttt{suffixe}) et, lorsqu'on recolle ces trois morceaux (en retirant les signes \texttt{+}), on doit retrouver exactement le mot arabe de départ. Si ce n'est pas le cas, la sortie est refusée avec la raison \texttt{reconstruction}.
+    \item \textbf{Règle 2 — Présence dans le vocabulaire :} le \texttt{stem} proposé doit exister dans le fichier \texttt{config/vocab\_stems.txt}. S'il est absent, la sortie est refusée avec la raison \texttt{hors\_vocabulaire}.
+\end{enumerate}
+
+Si les deux règles passent, la réponse du modèle est acceptée et marquée \texttt{status = "valide"}. Si l'une des règles échoue, le système n'essaie pas de relancer le modèle : il bascule tout de suite vers l'outil de secours à base de règles (\texttt{rule\_based\_segment}) et marque \texttt{status = "fallback"} en affichant la raison précise.
+
+\begin{lstlisting}[language=Python,caption={Fonction simplifiée \texttt{validate()} dans \texttt{src/filter\_layer.py}.}]
+def validate(word, prediction, vocab, affixes=None) -> ValidationResult:
+    parsed = _coerce_prediction(prediction)
+    if parsed is None:
+        p_fb, s_fb, suf_fb = rule_based_segment(word, affixes)
+        return ValidationResult(word, p_fb, s_fb, suf_fb,
+                                status="fallback", reason="reconstruction",
+                                used_fallback=True, is_valid=False)
+
+    prefixe, stem, suffixe = parsed["prefixe"], parsed["stem"], parsed["suffixe"]
+
+    # Regle a) On doit retrouver exactement le mot d'origine
+    if prefixe.replace("+", "") + stem + suffixe.replace("+", "") != word:
+        p_fb, s_fb, suf_fb = rule_based_segment(word, affixes)
+        return ValidationResult(word, p_fb, s_fb, suf_fb,
+                                status="fallback", reason="reconstruction",
+                                used_fallback=True, is_valid=False)
+
+    # Regle b) Le stem doit appartenir au vocabulaire appris
+    if stem not in vocab:
+        p_fb, s_fb, suf_fb = rule_based_segment(word, affixes)
+        return ValidationResult(word, p_fb, s_fb, suf_fb,
+                                status="fallback", reason="hors_vocabulaire",
+                                used_fallback=True, is_valid=False)
+
+    return ValidationResult(word, prefixe, stem, suffixe,
+                            status="valide", reason="",
+                            used_fallback=False, is_valid=True)
+\end{lstlisting}
+
+\section{Comment fonctionne l'outil de secours à règles ?}
+La fonction \texttt{rule\_based\_segment(word, affixes)} sert à la fois de point de comparaison (\textit{Baseline}) et d'outil de secours (\textit{fallback}) quand le LLM échoue. Elle regarde les listes de préfixes et suffixes enregistrées dans \texttt{config/affixes.json}, repère ceux qui correspondent au début et à la fin du mot, et retire les plus longs possibles tout en gardant au minimum 2 lettres arabes pour le radical. Ce mécanisme garantit une réponse propre dans 100\,\% des cas, même si le modèle de langage se trompe.
+
+% ==============================================================================
+% CHAPITRE 5 : INFÉRENCE PAR LOTS ET PROTOCOLE D'ÉVALUATION
+% ==============================================================================
+\chapter{Inférence rapide et Protocole d'évaluation}
+
+\section{Chargement du modèle et génération par lots (src/inference.py)}
+Le fichier \texttt{src/inference.py} gère l'utilisation du modèle entraîné via la classe \texttt{ArStemEngine} :
+\begin{itemize}[leftmargin=1.5em]
+    \item Dès le démarrage, elle charge le vocabulaire \texttt{config/vocab\_stems.txt} (44\,053 stems) et les affixes.
+    \item Elle charge le modèle \texttt{Qwen2.5-1.5B-Instruct} avec l'adaptateur LoRA \texttt{outputs/arstemllm-lora}.
+    \item Elle désactive les paramètres de tirage aléatoire (\texttt{temperature}, \texttt{top\_p}, \texttt{top\_k}) pour obtenir une réponse stable, toujours identique et sans avertissements dans le terminal.
+\end{itemize}
+
+Pour que l'évaluation soit rapide, la fonction \texttt{generate\_batch()} traite plusieurs mots en même temps par paquets de 24 mots (entre 16 et 32 mots selon le réglage \texttt{--batch\_size}). En alignant les textes à gauche (\texttt{padding\_side="left"}), la carte graphique calcule toutes les réponses d'un paquet d'un seul coup. On passe ainsi de plus de 2 secondes par mot à seulement \textbf{0,137 seconde par mot} (soit plus de 14 fois plus rapide).
+
+\section{Comparaison équitable des 3 configurations}
+Dans \texttt{src/evaluate.py}, nous comparons trois versions sur les \textbf{1\,000 premiers mots} du jeu de test (\texttt{data/test.jsonl}) :
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{(1) Baseline à règles :} uniquement l'outil classique qui coupe les affixes connus, sans IA.
+    \item \textbf{(2) LLM seul :} les réponses brutes du modèle entraîné, sans aucun filtre.
+    \item \textbf{(3) LLM + filtre vocabulaire :} notre solution finale qui applique le filtre en aval sur les \textbf{mêmes} réponses générées par le LLM à l'étape (2).
+\end{enumerate}
+
+Générer les sorties du LLM une seule fois puis appliquer le filtre dessus hors ligne rend le test beaucoup plus rapide et garantit que la différence mesurée provient uniquement du filtre.
+
+\section{Les mesures calculées et la marge d'erreur}
+Pour juger la qualité de chaque configuration, nous utilisons des critères simples et parlants :
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Accuracy stem (\%)} : pourcentage de mots où le radical trouvé est exactement le bon.
+    \item \textbf{Segmentation exacte (\%)} : pourcentage de mots où les trois parties (préfixe, stem et suffixe) sont toutes exactes.
+    \item \textbf{Sorties invalides (\%)} : part des réponses cassées (mauvais JSON ou mot non reconstruit).
+    \item \textbf{Taux de fallback (\%)} : part des mots envoyés vers l'outil de secours à base de règles.
+    \item \textbf{Couverture (\%)} : part des mots pour lesquels le système donne une réponse complète (100\,\%).
+    \item \textbf{Sur-stemming (\%)} et \textbf{Sous-stemming (\%)} : pourcentage d'erreurs où le stem trouvé est trop court (trop coupé) ou trop long (pas assez coupé).
+    \item \textbf{Temps moyen par mot (ms)} : vitesse moyenne de traitement.
+\end{itemize}
+
+Pour savoir si la différence de score sur 1\,000 mots est fiable, nous ajoutons aussi un \textbf{intervalle de confiance à 95\,\% (méthode de Wilson)} autour de l'\textit{accuracy} du stem : il indique la fourchette dans laquelle se situe la vraie performance du modèle.
+
+% ==============================================================================
+% CHAPITRE 6 : RÉSULTATS, ANALYSE DES ERREURS ET INTERFACE WEB
+% ==============================================================================
+\chapter{Résultats, Analyse des erreurs et Interface Web}
+
+\section{Performances mesurées sur 1\,000 mots de test}
+Le Tableau~\ref{tab:results} et la Figure~\ref{fig:comparison} présentent les résultats obtenus avec \texttt{src/evaluate.py --max\_test\_samples 1000 --batch\_size 24} sur GPU et sauvegardés dans \texttt{outputs/results.csv}.
+
+\begin{table}[H]
+\centering
+\caption{Résultats des 3 systèmes sur 1\,000 mots de test (\texttt{data/test.jsonl}).}
+\label{tab:results}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Système} & \textbf{Acc. Stem} & \textbf{Marge IC 95\,\%} & \textbf{Seg. Exacte} & \textbf{Invalides} & \textbf{Fallback} & \textbf{Trop court / Trop long} & \textbf{Temps/mot} \\
+\midrule
+(1) Baseline à règles & 64,70\,\% & $[61{,}69\,;\,67{,}60]$ & 64,40\,\% & 0,00\,\% & 0,00\,\% & 35,00\,\% / 0,00\,\% & 0,068 ms \\
+(2) LLM seul & 84,30\,\% & $[81{,}91\,;\,86{,}42]$ & 83,40\,\% & 5,00\,\% & 0,00\,\% & 7,80\,\% / 5,20\,\% & 137,329 ms \\
+\textbf{(3) LLM + filtre vocabulaire} & \textbf{89,00\,\%} & $\mathbf{[86{,}91\,;\,90{,}79]}$ & \textbf{88,10\,\%} & \textbf{0,00\,\%} & \textbf{13,00\,\%} & \textbf{10,10\,\% / 0,70\,\%} & \textbf{137,338 ms} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.72\textwidth]{comparison.png}
+    \caption{Comparaison visuelle des 3 configurations sur 1\,000 mots de test (avec marges de confiance à 95\,\%).}
+    \label{fig:comparison}
+\end{figure}
+
+\subsection*{Ce que montrent ces chiffres}
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Le modèle IA bat largement les règles seules :} on passe de 64,70\,\% à 84,30\,\% sur le stem (+19,60 points). Le modèle évite de couper les mots par erreur : le sur-stemming chute de 35,00\,\% à 7,80\,\%.
+    \item \textbf{Le filtre vocabulaire apporte un vrai gain :} il fait monter le score à \textbf{89,00\,\%} (+4,70 points de mieux que le LLM seul, avec des intervalles de confiance qui ne se chevauchent même pas) et la découpe complète atteint \textbf{88,10\,\%}.
+    \item \textbf{Zéro sortie cassée et aucun ralentissement :} les 5,00\,\% de réponses invalides du LLM sont toutes corrigées grâce au fallback (\textbf{0,00\,\%} d'invalides), le sous-stemming tombe à \textbf{0,70\,\%}, et la vérification par dictionnaire n'ajoute que \textbf{0,009 ms} par mot.
+\end{itemize}
+
+\section{Comprendre les erreurs restantes (outputs/errors\_sample.csv)}
+Pour savoir comment améliorer encore le projet, nous avons étudié les 100 premières erreurs du système final dans \texttt{outputs/errors\_sample.csv}.
+
+\begin{table}[H]
+\centering
+\caption{Répartition des 100 erreurs analysées selon leur cause.}
+\label{tab:errors_dist}
+\begin{tabular}{lr@{\hspace{1.8cm}}lr}
+\toprule
+\textbf{Type d'erreur} & \textbf{Nombre} & \textbf{Statut et raison} & \textbf{Nombre} \\
+\midrule
+Stem coupé trop court (\texttt{sur\_stemming}) & 83 & \texttt{valide} (accepté par le filtre) & 45 \\
+Préfixe/suffixe mal noté (\texttt{erreur\_affixes}) & 8 & \texttt{fallback} (\texttt{hors\_vocabulaire}) & 41 \\
+Stem laissé trop long (\texttt{sous\_stemming}) & 7 & \texttt{fallback} (\texttt{reconstruction}) & 14 \\
+Autre lettre différente & 2 & & \\
+\midrule
+\textbf{Total} & \textbf{100} & \textbf{Total} & \textbf{100} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Le Tableau~\ref{tab:error_examples} donne quelques exemples concrets tirés de ce fichier :
+
+\begin{table}[H]
+\centering
+\caption{Exemples réels d'erreurs tirés de \texttt{outputs/errors\_sample.csv}.}
+\label{tab:error_examples}
+\small
+\begin{tabular}{llllll}
+\toprule
+\textbf{Mot} & \textbf{Attendu (P / S / Suf)} & \textbf{Prédit (P / S / Suf)} & \textbf{Statut} & \textbf{Raison} & \textbf{Type} \\
+\midrule
+\ar{تفهما} & \texttt{-} / \ar{تفهما} / \texttt{-} & \texttt{-} / \ar{تفهم} / \ar{ا} & \texttt{valide} & \texttt{-} & \texttt{sur\_stemming} \\
+\ar{للمثلاة} & \ar{ل+ل} / \ar{مثلا} / \ar{ة} & \ar{لل} / \ar{مثلا} / \ar{ة} & \texttt{valide} & \texttt{-} & \texttt{erreur\_affixes} \\
+\ar{والهامبرجر} & \texttt{-} / \ar{والهامبرجر} / \texttt{-} & \ar{و+ال} / \ar{هامبرجر} / \texttt{-} & \texttt{fallback} & \texttt{hors\_vocabulaire} & \texttt{sur\_stemming} \\
+\ar{وسكاينا} & \ar{و} / \ar{سكاي} / \ar{نا} & \ar{و+س} / \ar{كاي} / \ar{نا} & \texttt{fallback} & \texttt{hors\_vocabulaire} & \texttt{sur\_stemming} \\
+\ar{واوترخت} & \ar{و} / \ar{اوترخت} / \texttt{-} & \ar{و} / \ar{اوترخ} / \ar{ت} & \texttt{fallback} & \texttt{reconstruction} & \texttt{sur\_stemming} \\
+\ar{كعوادلكم} & \ar{ك} / \ar{عوادل} / \ar{كم} & \ar{ك} / \ar{عواد} / \ar{ل+كم} & \texttt{fallback} & \texttt{reconstruction} & \texttt{sur\_stemming} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ces exemples montrent trois situations faciles à comprendre :
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Les mots étrangers ou noms propres :} des mots comme \ar{والهامبرجر} (« et le hamburger ») ou \ar{واوترخت} (« et Utrecht ») ne figurent pas dans le vocabulaire du train. Le filtre les rejette (\texttt{hors\_vocabulaire} ou \texttt{reconstruction}), et l'outil de secours à règles coupe alors par réflexe les lettres du début ou de la fin.
+    \item \textbf{Les petites différences d'écriture des préfixes :} sur \ar{للمثلاة}, le radical \ar{مثلا} est juste, mais le modèle écrit \ar{لل} au lieu de \ar{ل+ل}.
+    \item \textbf{Des mots ambigus sans phrase autour :} pour \ar{تفهما}, le mot tronqué \ar{تفهم} existe bien dans le dictionnaire arabe, donc le filtre l'accepte logiquement.
+\end{enumerate}
+
+\section{L'interface web Streamlit (app.py) et le test sur un autre PC}
+Pour rendre le projet agréable à utiliser et facile à évaluer, nous avons créé une interface web sombre avec Streamlit contenant deux onglets :
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Onglet Analyse :} l'utilisateur saisit un mot ou une phrase arabe (avec des boutons d'exemples déjà prêts) et choisit s'il veut activer l'interrupteur \textbf{« Filtre vocabulaire »}. Chaque mot s'affiche dans une carte claire de droite à gauche avec trois badges (\textit{Préfixe}, \textit{Stem}, \textit{Suffixe}), son statut (\texttt{valide} ou \texttt{fallback}) et la raison exacte. Un mode léger (\texttt{--use\_cpu}) permet même de tester l'interface sur un PC sans carte graphique.
+    \item \textbf{Onglet Évaluation :} il résume les scores obtenus sur 1\,000 mots, affiche les graphiques de comparaison et d'entraînement, et propose un tableau consultable des 100 erreurs.
+\end{itemize}
+
+Enfin, le script \texttt{scripts/run\_all.ps1} permet de tout relancer automatiquement en une seule commande, et le modèle entraîné (\texttt{outputs/arstemllm-lora/}) est inclus dans le dépôt Git via Git LFS pour que notre encadrant puisse tester l'application directement après clonage, sans avoir besoin de refaire l'entraînement.
+
+% ==============================================================================
+% CONCLUSION GÉNÉRALE ET PERSPECTIVES
+% ==============================================================================
+\chapter*{Conclusion générale et Perspectives}
+\addcontentsline{toc}{chapter}{Conclusion générale et Perspectives}
+
+Le projet \textbf{ArStemLLM} montre qu'il est possible d'obtenir un stemmer arabe très performant, rapide et facile à comprendre en associant un modèle de langage compact (\texttt{Qwen/Qwen2.5-1.5B-Instruct}, entraîné avec QLoRA sur un GPU de 8 Go) à un simple \textbf{filtre en aval par vocabulaire}.
+
+Sur 1\,000 mots de test, cette approche atteint \textbf{89,00\,\%} d'exactitude sur le stem et \textbf{88,10\,\%} sur la segmentation complète, soit près de +24 points de mieux que la méthode classique à base de règles (64,70\,\%) et +4,7 points de mieux que le modèle utilisé seul (84,30\,\%), tout en garantissant \textbf{0,00\,\%} de réponses invalides. Chaque décision reste lisible grâce aux deux motifs explicites \texttt{reconstruction} et \texttt{hors\_vocabulaire}.
+
+Pour aller plus loin dans un futur travail, trois améliorations simples sont envisageables :
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Enrichir le dictionnaire des stems :} ajouter des noms propres et des mots empruntés au fichier \texttt{config/vocab\_stems.txt} pour éviter les rejets sur des mots étrangers comme les noms de villes ou de marques.
+    \item \textbf{Prolonger l'entraînement :} entraîner le modèle sur 3 époques complètes au lieu d'une seule et comparer les gains obtenus.
+    \item \textbf{Analyser des phrases entières :} donner toute la phrase au modèle plutôt qu'un mot isolé pour mieux lever les doutes quand un mot possède plusieurs sens possibles.
+\end{enumerate}
+
+% ==============================================================================
+% BIBLIOGRAPHIE
+% ==============================================================================
+\begingroup
+\let\clearpage\relax
+\titlespacing*{\chapter}{0pt}{14pt}{8pt}
+\begin{thebibliography}{9}
+\addcontentsline{toc}{chapter}{Bibliographie}
+
+\bibitem{hu2021lora}
+E.~J. Hu, Y.~Shen, P.~Wallis, Z.~Allen-Zhu, Y.~Li, S.~Wang, L.~Wang, and W.~Chen,
+\textit{« LoRA: Low-Rank Adaptation of Large Language Models »},
+International Conference on Learning Representations (ICLR), 2022.
+
+\bibitem{dettmers2023qlora}
+T.~Dettmers, A.~Pagnoni, A.~Holtzman, and L.~Zettlemoyer,
+\textit{« QLoRA: Efficient Finetuning of Quantized LLMs »},
+Advances in Neural Information Processing Systems (NeurIPS), 2023.
+
+\bibitem{qwen25}
+Qwen Team, Alibaba Group,
+\textit{« Qwen2.5 Technical Report »},
+arXiv preprint arXiv:2412.15115, 2024.
+
+\bibitem{khoja2001}
+S.~Khoja and R.~Garside,
+\textit{« Stemming Arabic Text »},
+Technical Report, Computing Department, Lancaster University, 1999.
+
+\bibitem{larkey2002}
+L.~S. Larkey, L.~Ballesteros, and M.~E. Connell,
+\textit{« Improving Stemming for Arabic Information Retrieval: Light Stemming and Co-occurrence Analysis »},
+Proceedings of the 25th Annual International ACM SIGIR Conference, pp.~275--282, 2002.
+
+\bibitem{wilson1927}
+E.~B. Wilson,
+\textit{« Probable Inference, the Law of Succession, and Statistical Inference »},
+Journal of the American Statistical Association, vol.~22, no.~158, pp.~209--212, 1927.
+
+\end{thebibliography}
+\endgroup
+
+\end{document}
