@@ -1,0 +1,11 @@
+{
+  "confidence_threshold": 0.54,
+  "min_coverage": 0.9,
+  "metric": "confidence_score",
+  "max_retries": 2,
+  "retry_temperature": 0.3,
+  "max_candidates": 20,
+  "calibrated_on": "data/val.jsonl (500 mots, mock)",
+  "val_accuracy_stem_pct": 64.02,
+  "val_coverage_pct": 90.6
+}

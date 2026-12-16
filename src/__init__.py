@@ -1,1 +1,1 @@
-"""Package principal ArStemLLM / JidhAI."""
+"""Package principal ArStemLLM."""

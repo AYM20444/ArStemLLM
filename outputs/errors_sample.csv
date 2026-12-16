@@ -1,0 +1,101 @@
+﻿systeme,mot,gold_prefixe,gold_stem,gold_suffixe,pred_prefixe,pred_stem,pred_suffixe,status,confidence_score,error_type,failed_rules
+(5) LLM + amont + aval + probabiliste,للشوهت,لل,شوهت,,ل+ل,شوهت,,valide,0.9372,erreur_affixes,
+(5) LLM + amont + aval + probabiliste,وسكاينا,و,سكاي,نا,و,سكاينا,,valide,0.7217,sous_stemming,
+(5) LLM + amont + aval + probabiliste,والهامبرجر,,والهامبرجر,,و+ال,هامبرجر,,valide,0.9994,sur_stemming,
+(5) LLM + amont + aval + probabiliste,واوترخت,و,اوترخت,,و,اوترخت,,rejeté_confiance,0.4913,rejet_confiance,Seuil probabiliste : confiance 0.49 < 0.54.
+(5) LLM + amont + aval + probabiliste,للاوت,لل,اوت,,ل+ل,اوت,,valide,0.6695,erreur_affixes,
+(5) LLM + amont + aval + probabiliste,فبتطوافتك,ف+ب,تطواف,ت+ك,ف+ب,تطواف,ت+ك,rejeté_confiance,0.4615,rejet_confiance,Seuil probabiliste : confiance 0.46 < 0.54.
+(5) LLM + amont + aval + probabiliste,وبوارق,و,بوارق,,و+ب,وارق,,valide,0.999,sur_stemming,
+(5) LLM + amont + aval + probabiliste,اربعة,,اربعة,,,اربع,ة,valide,0.8513,sur_stemming,
+(5) LLM + amont + aval + probabiliste,كحرضتكما,ك,حرضت,كما,ك,حرض,ت+كما,valide,0.986,sur_stemming,
+(5) LLM + amont + aval + probabiliste,كعوادلكم,ك,عوادل,كم,ك,عوادل,كم,rejeté_confiance,0.4798,rejet_confiance,Seuil probabiliste : confiance 0.48 < 0.54.
+(5) LLM + amont + aval + probabiliste,الشخاصات,ال,شخاص,ات,ال,شخاصات,,valide,0.8448,sous_stemming,
+(5) LLM + amont + aval + probabiliste,فبايعهن,ف,بايع,هن,ف+ب,ايع,هن,valide,0.8405,sur_stemming,
+(5) LLM + amont + aval + probabiliste,للمنفصل,لل,منفصل,,ل+ل,منفصل,,valide,0.9991,erreur_affixes,
+(5) LLM + amont + aval + probabiliste,نظارتى,,نظارت,ى,,نظارتى,,rejeté_confiance,0.3848,rejet_confiance,Seuil probabiliste : confiance 0.38 < 0.54.
+(5) LLM + amont + aval + probabiliste,المشير,ال,مشير,,ال,مشير,,rejeté_confiance,0.4084,rejet_confiance,Seuil probabiliste : confiance 0.41 < 0.54.
+(5) LLM + amont + aval + probabiliste,فعضوكما,ف,عضو,كما,ف,عضو,كما,rejeté_confiance,0.0981,rejet_confiance,Seuil probabiliste : confiance 0.10 < 0.54.
+(5) LLM + amont + aval + probabiliste,توفنى,,توف,نى,,توفنى,,valide,0.8409,sous_stemming,
+(5) LLM + amont + aval + probabiliste,يسدونه,,يسد,ون+ه,,يسدون,ه,valide,0.9146,sous_stemming,
+(5) LLM + amont + aval + probabiliste,فسرط,ف,سرط,,ف+س,رط,,valide,0.9609,sur_stemming,
+(5) LLM + amont + aval + probabiliste,وشكسبير,و,شكسبير,,,وشكسبير,,valide,0.997,sous_stemming,
+(5) LLM + amont + aval + probabiliste,وحدان,,وحدان,,و,حدان,,valide,0.8156,sur_stemming,
+(5) LLM + amont + aval + probabiliste,ولدعاري,و+ل,دعار,ي,و+ل,دعار,ي,rejeté_confiance,0.3517,rejet_confiance,Seuil probabiliste : confiance 0.35 < 0.54.
+(5) LLM + amont + aval + probabiliste,المتأسفة,ال,متأسف,ة,ال,متأسفة,,valide,0.9286,sous_stemming,
+(5) LLM + amont + aval + probabiliste,بالمواقف,ب+ال,مواقف,,ب+ال,مواقف,,rejeté_confiance,0.1126,rejet_confiance,Seuil probabiliste : confiance 0.11 < 0.54.
+(5) LLM + amont + aval + probabiliste,لبرىتهما,ل,برى,ت+هما,ل,برى,ت+هما,rejeté_confiance,0.4802,rejet_confiance,Seuil probabiliste : confiance 0.48 < 0.54.
+(5) LLM + amont + aval + probabiliste,وبالغنوشيكما,و+ب,الغنوشي,كما,و+ب+ال,غنوشي,كما,valide,0.7831,sur_stemming,
+(5) LLM + amont + aval + probabiliste,سللة,,سلل,ة,,سللة,,valide,0.565,sous_stemming,
+(5) LLM + amont + aval + probabiliste,صلبوه,,صلب,و+ه,,صلبو,ه,valide,0.6975,sous_stemming,
+(5) LLM + amont + aval + probabiliste,كأفلتهما,ك,أفلت,هما,ك,أفل,ت+هما,valide,1.0,sur_stemming,
+(5) LLM + amont + aval + probabiliste,ويكريمسنغ,,ويكريمسنغ,,و,يكريمسنغ,,rejeté_confiance,0.4031,rejet_confiance,Seuil probabiliste : confiance 0.40 < 0.54.
+(5) LLM + amont + aval + probabiliste,فرسو,ف,رسو,,,فرسو,,valide,0.8496,sous_stemming,
+(5) LLM + amont + aval + probabiliste,عايرت,,عاير,ت,,عايرت,,valide,0.7365,sous_stemming,
+(5) LLM + amont + aval + probabiliste,وهدها,,وهد,ها,و,هدها,,valide,0.6492,sous_stemming,
+(5) LLM + amont + aval + probabiliste,شركائها,,شركائ,ها,,شركائ,ها,rejeté_confiance,0.4241,rejet_confiance,Seuil probabiliste : confiance 0.42 < 0.54.
+(5) LLM + amont + aval + probabiliste,سحسان,س,حسان,,,سحسان,,valide,0.9842,sous_stemming,
+(5) LLM + amont + aval + probabiliste,ءمتجند,ء,متجند,,,ءمتجند,,valide,0.9646,sous_stemming,
+(5) LLM + amont + aval + probabiliste,فروجنا,,فروج,نا,ف,روج,نا,valide,0.9941,sur_stemming,
+(5) LLM + amont + aval + probabiliste,وبروحي,و+ب,روح,ي,و+ب,روحي,,valide,0.7237,sous_stemming,
+(5) LLM + amont + aval + probabiliste,فقاعهم,ف,قاع,هم,,فقاع,هم,valide,0.9979,sous_stemming,
+(4) LLM + aval + probabiliste,تفهما,,تفهما,,,تفهم,ا,valide,0.5835,sur_stemming,
+(4) LLM + aval + probabiliste,للشوهت,لل,شوهت,,ل+ل,شوهت,,valide,0.9153,erreur_affixes,
+(4) LLM + aval + probabiliste,وسكاينا,و,سكاي,نا,و,سكاينا,,valide,0.5901,sous_stemming,
+(4) LLM + aval + probabiliste,للمثلاة,ل+ل,مثلا,ة,لل,مثلا,ة,valide,0.9805,erreur_affixes,
+(4) LLM + aval + probabiliste,والهامبرجر,,والهامبرجر,,و+ال,هامبرجر,,valide,0.994,sur_stemming,
+(4) LLM + aval + probabiliste,واوترخت,و,اوترخت,,و,اوترخ,ت,relancé,0.5658,sur_stemming,Règle 2 : Reconstruction incorrecte ('واترخت' != 'واوترخت'). | Seuil probabiliste : confiance 0.52 < 0.54.
+(4) LLM + aval + probabiliste,وبوارق,و,بوارق,,و+ب,وارق,,valide,0.9914,sur_stemming,
+(4) LLM + aval + probabiliste,اربعة,,اربعة,,,اربع,ة,valide,0.9018,sur_stemming,
+(4) LLM + aval + probabiliste,كعوادلكم,ك,عوادل,كم,ك,عواد,ل+كم,fallback,0.3596,sur_stemming,Règle 2 : Reconstruction incorrecte ('كعوadalكم' != 'كعوادلكم'). | Règle 3 : Le stem doit contenir uniquement des lettres arabes (U+0621–U+064A). | Seuil probabiliste : confiance 0.36 < 0.54.
+(4) LLM + aval + probabiliste,إمبراطورة,,إمبراطورة,,,إمبراطور,ة,valide,0.756,sur_stemming,
+(4) LLM + aval + probabiliste,الشخاصات,ال,شخاص,ات,ال,شخاصات,,valide,0.625,sous_stemming,
+(4) LLM + aval + probabiliste,فبايعهن,ف,بايع,هن,ف+ب,ايع,هن,valide,0.8248,sur_stemming,
+(4) LLM + aval + probabiliste,للمنفصل,لل,منفصل,,ل+ل,منفصل,,valide,0.991,erreur_affixes,
+(4) LLM + aval + probabiliste,ضاحية,,ضاحية,,,ضاحي,ة,valide,0.7429,sur_stemming,
+(4) LLM + aval + probabiliste,لشجوي,ل,شجوي,,ل,شجو,ي,valide,0.7018,sur_stemming,
+(4) LLM + aval + probabiliste,توفنى,,توف,نى,,توفنى,,relancé,0.658,sous_stemming,Règle 2 : Reconstruction incorrecte ('توفىنى' != 'توفنى').
+(4) LLM + aval + probabiliste,يسدونه,,يسد,ون+ه,,يسدون,ه,valide,0.6459,sous_stemming,
+(4) LLM + aval + probabiliste,وحدان,,وحدان,,و,حدان,,valide,0.8413,sur_stemming,
+(4) LLM + aval + probabiliste,المتأسفة,ال,متأسف,ة,ال,متأسفة,,valide,0.6855,sous_stemming,
+(4) LLM + aval + probabiliste,وبالغنوشيكما,و+ب,الغنوشي,كما,و+ب+ال,غنوشي,كما,valide,0.9204,sur_stemming,
+(4) LLM + aval + probabiliste,ويكريمسنغ,,ويكريمسنغ,,و,يكريمسنغ,,valide,0.6996,sur_stemming,
+(4) LLM + aval + probabiliste,لهستيري,ل,هستيري,,ل,هستير,ي,valide,0.6454,sur_stemming,
+(4) LLM + aval + probabiliste,وهدها,,وهد,ها,و,هد,ها,fallback,1.0,sur_stemming,Règle 2 : Reconstruction incorrecte ('وهداها' != 'وهدها').
+(4) LLM + aval + probabiliste,سحسان,س,حسان,,,سحسان,,valide,0.8894,sous_stemming,
+(4) LLM + aval + probabiliste,ءمتجند,ء,متجند,,,ءمتجند,,valide,0.8143,sous_stemming,
+(4) LLM + aval + probabiliste,فروجنا,,فروج,نا,ف,روج,نا,valide,0.9567,sur_stemming,
+(4) LLM + aval + probabiliste,فقاعهم,ف,قاع,هم,,فقاع,هم,valide,0.9801,sous_stemming,
+(3) LLM + aval,تفهما,,تفهما,,,تفهم,ا,valide,0.5835,sur_stemming,
+(3) LLM + aval,للشوهت,لل,شوهت,,ل+ل,شوهت,,valide,0.9153,erreur_affixes,
+(3) LLM + aval,وسكاينا,و,سكاي,نا,و,سكاينا,,valide,0.5901,sous_stemming,
+(3) LLM + aval,للمثلاة,ل+ل,مثلا,ة,لل,مثلا,ة,valide,0.9805,erreur_affixes,
+(3) LLM + aval,والهامبرجر,,والهامبرجر,,و+ال,هامبرجر,,valide,0.994,sur_stemming,
+(3) LLM + aval,واوترخت,و,اوترخت,,و,اوترخ,ت,relancé,0.5658,sur_stemming,Règle 2 : Reconstruction incorrecte ('واترخت' != 'واوترخت').
+(3) LLM + aval,وبوارق,و,بوارق,,و+ب,وارق,,valide,0.9914,sur_stemming,
+(3) LLM + aval,اربعة,,اربعة,,,اربع,ة,valide,0.9018,sur_stemming,
+(3) LLM + aval,كعوادلكم,ك,عوادل,كم,ك,عواد,ل+كم,fallback,0.8632,sur_stemming,Règle 2 : Reconstruction incorrecte ('كعولادلكم' != 'كعوادلكم').
+(3) LLM + aval,إمبراطورة,,إمبراطورة,,,إمبراطور,ة,valide,0.756,sur_stemming,
+(3) LLM + aval,الشخاصات,ال,شخاص,ات,ال,شخاصات,,valide,0.625,sous_stemming,
+(3) LLM + aval,فبايعهن,ف,بايع,هن,ف+ب,ايع,هن,valide,0.8248,sur_stemming,
+(3) LLM + aval,للمنفصل,لل,منفصل,,ل+ل,منفصل,,valide,0.991,erreur_affixes,
+(3) LLM + aval,ضاحية,,ضاحية,,,ضاحي,ة,valide,0.7429,sur_stemming,
+(3) LLM + aval,لشجوي,ل,شجوي,,ل,شجو,ي,valide,0.7018,sur_stemming,
+(3) LLM + aval,نظارتى,,نظارت,ى,,نظار,ت+ى,relancé,0.4309,sur_stemming,Règle 2 : Reconstruction incorrecte ('نظاراتي' != 'نظارتى').
+(3) LLM + aval,يسدونه,,يسد,ون+ه,,يسدون,ه,valide,0.6459,sous_stemming,
+(3) LLM + aval,وحدان,,وحدان,,و,حدان,,valide,0.8413,sur_stemming,
+(3) LLM + aval,المتأسفة,ال,متأسف,ة,ال,متأسفة,,valide,0.6855,sous_stemming,
+(3) LLM + aval,وعكفون,و,عكفون,,و,عكف,ون,valide,0.4829,sur_stemming,
+(3) LLM + aval,وبالغنوشيكما,و+ب,الغنوشي,كما,و+ب+ال,غنوشي,كما,valide,0.9204,sur_stemming,
+(3) LLM + aval,ويكريمسنغ,,ويكريمسنغ,,و,يكريمسنغ,,valide,0.6996,sur_stemming,
+(3) LLM + aval,لهستيري,ل,هستيري,,ل,هستير,ي,valide,0.6454,sur_stemming,
+(3) LLM + aval,وهدها,,وهد,ها,و,هد,ها,fallback,1.0,sur_stemming,Règle 2 : Reconstruction incorrecte ('وهداها' != 'وهدها').
+(3) LLM + aval,سحسان,س,حسان,,,سحسان,,valide,0.8894,sous_stemming,
+(3) LLM + aval,ءمتجند,ء,متجند,,,ءمتجند,,valide,0.8143,sous_stemming,
+(3) LLM + aval,فروجنا,,فروج,نا,ف,روج,نا,valide,0.9567,sur_stemming,
+(3) LLM + aval,فقاعهم,ف,قاع,هم,,فقاع,هم,valide,0.9801,sous_stemming,
+(2) LLM seul,تفهما,,تفهما,,,تفهم,ا,valide,0.5835,sur_stemming,
+(2) LLM seul,للشوهت,لل,شوهت,,ل+ل,شوهت,,valide,0.9153,erreur_affixes,
+(2) LLM seul,وسكاينا,و,سكاي,نا,و,سكاينا,,valide,0.5901,sous_stemming,
+(2) LLM seul,للمثلاة,ل+ل,مثلا,ة,لل,مثلا,ة,valide,0.9805,erreur_affixes,
+(2) LLM seul,والهامبرجر,,والهامبرجر,,و+ال,هامبرجر,,valide,0.994,sur_stemming,
+(2) LLM seul,واوترخت,و,اوترخت,,و,اترخ,ت,invalide,0.524,sortie_invalide,Règle 2 : Reconstruction incorrecte ('واترخت' != 'واوترخت').
