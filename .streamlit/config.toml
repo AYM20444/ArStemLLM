@@ -1,0 +1,26 @@
+[server]
+port = 8950
+
+[theme]
+base = "dark"
+primaryColor = "#4F46E5"
+backgroundColor = "#0B0F17"
+secondaryBackgroundColor = "#161B22"
+textColor = "#E6EDF3"
+linkColor = "#818CF8"
+borderColor = "#30363D"
+codeBackgroundColor = "#161B22"
+codeTextColor = "#E6EDF3"
+baseRadius = "12px"
+buttonRadius = "10px"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+paddingTop = "2rem"
+paddingBottom = "3rem"
+
+[theme.sidebar]
+backgroundColor = "#0E131D"
+secondaryBackgroundColor = "#161B22"
+textColor = "#E6EDF3"
+borderColor = "#262C36"
+primaryColor = "#4F46E5"
+linkColor = "#818CF8"

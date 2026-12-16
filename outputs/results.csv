@@ -1,0 +1,4 @@
+﻿systeme,n_samples,accuracy_stem,accuracy_segmentation,taux_invalides,taux_fallback,sur_stemming,sous_stemming
+(a) Baseline à règles seule,1000,64.7,64.4,0.0,0.0,35.0,0.0
+(b) LLM seul sans filtre,1000,58.0,54.6,14.3,0.0,37.4,0.0
+(c) LLM + filtrage,1000,64.7,64.4,0.0,5.3,35.0,0.0
