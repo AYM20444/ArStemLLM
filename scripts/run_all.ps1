@@ -42,12 +42,14 @@ function Invoke-Step {
     Write-Host "[OK] $Title terminé." -ForegroundColor Green
 }
 
+# Étape 1 : Nettoyage du TSV, split 90/5/5 (seed=42) et extraction des affixes
 if (-not $SkipPrepare) {
     Invoke-Step -Title "1/4 Préparation des données (split 90/5/5 + affixes)" -CommandArgs @("src/prepare_data.py")
 } else {
     Write-Host "[INFO] Étape 1/4 ignorée (-SkipPrepare)." -ForegroundColor Yellow
 }
 
+# Étape 2 : Fine-tuning QLoRA 4 bits sur GPU (ignoré si -UseCpu est actif)
 if ($UseCpu) {
     Write-Host "[INFO] Mode -UseCpu actif : entraînement QLoRA ignoré (mode démo CPU pour l'évaluation)." -ForegroundColor Yellow
 } else {
@@ -58,10 +60,12 @@ if ($UseCpu) {
     Invoke-Step -Title "2/4 Entraînement QLoRA (Qwen2.5-1.5B-Instruct)" -CommandArgs $trainArgs
 }
 
+# Étape 3 : Construction du vocabulaire complet des stems depuis data/train.jsonl
 Invoke-Step -Title "3/4 Construction du vocabulaire des stems (train.jsonl -> config/vocab_stems.txt)" -CommandArgs @(
     "src/build_vocab.py"
 )
 
+# Étape 4 : Benchmark comparatif des 3 configurations (Baseline / LLM seul / LLM + filtre vocabulaire)
 if ($UseCpu) {
     Invoke-Step -Title "4/4 Évaluation des 3 configurations (mode CPU)" -CommandArgs @(
         "src/evaluate.py", "--use_cpu", "--max_test_samples", "$MaxTestSamples", "--batch_size", "$BatchSize"

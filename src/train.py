@@ -39,9 +39,11 @@ class AssistantOnlyDataCollator:
     """Data collator qui padde input_ids, attention_mask et labels (-100)."""
 
     def __init__(self, pad_token_id: int) -> None:
+        """Initialise le collator avec l'identifiant du token de padding."""
         self.pad_token_id = pad_token_id
 
     def __call__(self, features: list[dict[str, Any]]) -> dict[str, torch.Tensor]:
+        """Aligne un lot d'exemples par padding à droite (labels masqués à -100)."""
         max_len = max(len(f["input_ids"]) for f in features)
         batch_input_ids: list[list[int]] = []
         batch_attention_mask: list[list[int]] = []

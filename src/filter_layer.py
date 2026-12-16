@@ -68,6 +68,7 @@ class ValidationResult:
     prediction: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        """Construit automatiquement le dictionnaire ``prediction`` s'il est vide."""
         if not self.prediction:
             self.prediction = {
                 "prefixe": self.prefixe,
@@ -171,6 +172,8 @@ def _build_affix_candidates(
         for surface, (canonical, freq) in best_by_surface.items()
     ]
     candidates.append(("", "", 0))
+    # On trie les affixes par longueur décroissante, puis par fréquence décroissante,
+    # afin de retirer en priorité les préfixes/suffixes composés les plus informatifs.
     candidates.sort(key=lambda item: (-len(item[0]), -item[2], item[0]))
     return candidates
 
@@ -238,6 +241,8 @@ def validate(
     ``status="fallback"`` avec ``reason`` égal à ``"reconstruction"`` ou
     ``"hors_vocabulaire"``. Sinon retourne ``status="valide"`` et ``reason=""``.
     """
+    # Étape 1 : Parser la sortie du LLM (chaîne JSON ou dict) vers {prefixe, stem, suffixe}.
+    # Un JSON mal formé équivaut à un échec de reconstruction -> fallback à règles.
     parsed = _coerce_prediction(prediction)
     if parsed is None:
         p_fb, s_fb, suf_fb = rule_based_segment(word, affixes)
@@ -256,7 +261,8 @@ def validate(
     stem = parsed["stem"]
     suffixe = parsed["suffixe"]
 
-    # Règle a) Reconstruction exacte
+    # Règle a) Reconstruction exacte : la concaténation des morphèmes (sans le séparateur '+')
+    # doit restituer le mot arabe d'origine caractère pour caractère (évite les hallucinations).
     reconstructed = prefixe.replace("+", "") + stem + suffixe.replace("+", "")
     if reconstructed != word:
         p_fb, s_fb, suf_fb = rule_based_segment(word, affixes)
@@ -271,7 +277,8 @@ def validate(
             is_valid=False,
         )
 
-    # Règle b) Appartenance du stem au vocabulaire
+    # Règle b) Appartenance du stem au vocabulaire : vérifie que le radical prédit existe
+    # dans le lexique de référence extrait du jeu d'entraînement complet (config/vocab_stems.txt).
     if stem not in vocab:
         p_fb, s_fb, suf_fb = rule_based_segment(word, affixes)
         return ValidationResult(
@@ -285,6 +292,7 @@ def validate(
             is_valid=False,
         )
 
+    # Les deux règles sont satisfaites : la prédiction du LLM est acceptée telle quelle.
     return ValidationResult(
         mot=word,
         prefixe=prefixe,

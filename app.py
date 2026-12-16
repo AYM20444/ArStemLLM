@@ -8,6 +8,7 @@ le statut (valide ou fallback) et sa raison, ainsi que l'onglet Évaluation.
 
 from __future__ import annotations
 
+import base64
 import html
 import sys
 from pathlib import Path
@@ -253,11 +254,38 @@ def load_stemmer_engine(adapter_dir: str | None, use_mock: bool) -> ArStemEngine
 
 
 @st.cache_data(ttl=30)
-def load_csv_cached(csv_path: Path) -> pd.DataFrame | None:
-    """Charge un fichier CSV si disponible."""
+def load_csv_cached(csv_path: Path, mtime: float = 0.0) -> pd.DataFrame | None:
+    """Charge un fichier CSV si disponible (invalidé automatiquement si le fichier change)."""
+    _ = mtime
     if not csv_path.exists():
         return None
     return pd.read_csv(csv_path, encoding="utf-8-sig")
+
+
+@st.cache_data(ttl=30)
+def load_image_b64_cached(img_path: Path, mtime: float = 0.0) -> str | None:
+    """Encode une image PNG en base64 pour un affichage fiable sans dépendre de /media/."""
+    _ = mtime
+    if not img_path.exists():
+        return None
+    return base64.b64encode(img_path.read_bytes()).decode("ascii")
+
+
+def render_png_image(img_path: Path, alt_text: str) -> None:
+    """Affiche une image PNG encodée en base64 dans un conteneur stylisé."""
+    if not img_path.exists():
+        return
+    b64 = load_image_b64_cached(img_path, img_path.stat().st_mtime)
+    if not b64:
+        return
+    st.markdown(
+        f"""
+        <div style="margin: 0.4rem 0 1.2rem 0; border: 1px solid #30363D; border-radius: 12px; overflow: hidden; background-color: #0E1117;">
+            <img src="data:image/png;base64,{b64}" alt="{html.escape(alt_text)}" style="display: block; width: 100%; height: auto;" />
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 def _status_badge_class_and_icon(status: str) -> tuple[str, str, str]:
@@ -346,15 +374,16 @@ def render_word_card(res: SegmentationResult, use_filter: bool, show_raw: bool) 
 
 
 # --- Initialisation de la session ---
+# Active automatiquement le mode démo CPU si --use_cpu est passé ou sans GPU CUDA.
 cli_use_cpu = "--use_cpu" in sys.argv
 default_demo_mode = cli_use_cpu or not torch.cuda.is_available()
 
 st.session_state.setdefault("arabic_input", "ولينصرن التايوانية شراكة")
 
-# --- Barre latérale ---
+# --- Barre latérale : choix du modèle LoRA et du filtre vocabulaire ---
 with st.sidebar:
     st.subheader("Modèle & Adaptateur LoRA")
-    discovered = [p.as_posix() for p in discover_lora_adapters(Path("outputs"))]
+    discovered = [p.as_posix() for p in discover_lora_adapters(_PROJECT_ROOT / "outputs")]
     adapter_options: list[str] = []
     for candidate in [DEFAULT_ADAPTER_DIR.as_posix(), *discovered]:
         if candidate not in adapter_options:
@@ -415,11 +444,13 @@ st.markdown(
 if engine.warning_message:
     st.warning(engine.warning_message, icon=":material/warning:")
 
+# --- Onglets principaux : Analyse interactive et Tableau d'évaluation ---
 tab_analyze, tab_eval = st.tabs(
     [":material/psychology: Analyse", ":material/bar_chart: Évaluation"]
 )
 
 with tab_analyze:
+    # Exemples pré-remplis pour tester rapidement les cas emblématiques du rapport
     with st.container(horizontal=True, vertical_alignment="center"):
         st.caption("Exemples rapides :")
         if st.button("ولينصرن التايوانية شراكة", key="ex_1"):
@@ -447,6 +478,7 @@ with tab_analyze:
             key="analyze_btn",
         )
 
+    # Segmentation par lots du texte saisi puis rendu en cartes RTL (préfixe | stem | suffixe)
     if analyze_clicked or user_text.strip():
         results = engine.segment_text(user_text, use_filter=use_vocab_filter)
         if not results:
@@ -461,12 +493,16 @@ with tab_analyze:
                 )
 
 with tab_eval:
-    results_csv = Path("outputs/results.csv")
-    errors_csv = Path("outputs/errors_sample.csv")
-    comparison_png = Path("outputs/comparison.png")
-    loss_curve_png = Path("outputs/loss_curve.png")
+    # Lecture des artefacts générés par src/evaluate.py et src/train.py
+    outputs_dir = _PROJECT_ROOT / "outputs"
+    results_csv = outputs_dir / "results.csv"
+    errors_csv = outputs_dir / "errors_sample.csv"
+    comparison_png = outputs_dir / "comparison.png"
+    loss_curve_png = outputs_dir / "loss_curve.png"
 
-    eval_df = load_csv_cached(results_csv)
+    eval_df = load_csv_cached(
+        results_csv, results_csv.stat().st_mtime if results_csv.exists() else 0.0
+    )
     if eval_df is None or eval_df.empty:
         st.info(
             "Aucun résultat d'évaluation trouvé dans `outputs/results.csv`. "
@@ -530,13 +566,15 @@ with tab_eval:
 
     if comparison_png.exists():
         st.subheader("Comparaison des 3 configurations")
-        st.image(str(comparison_png), width="stretch")
+        render_png_image(comparison_png, "Comparaison des 3 configurations ArStemLLM")
 
     if loss_curve_png.exists():
         st.subheader("Courbe d'entraînement (Train / Validation)")
-        st.image(str(loss_curve_png), width="stretch")
+        render_png_image(loss_curve_png, "Courbe d'entraînement Train vs Validation")
 
-    errors_df = load_csv_cached(errors_csv)
+    errors_df = load_csv_cached(
+        errors_csv, errors_csv.stat().st_mtime if errors_csv.exists() else 0.0
+    )
     if errors_df is not None and not errors_df.empty:
         with st.expander(f"Échantillon d'erreurs ({len(errors_df)} exemples)", expanded=False):
             st.dataframe(errors_df, hide_index=True)

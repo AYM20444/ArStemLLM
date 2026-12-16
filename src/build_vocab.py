@@ -56,10 +56,13 @@ def build_vocab(
     output_file: Path = DEFAULT_VOCAB_OUTPUT,
 ) -> dict[str, float | int]:
     """Extrait les stems distincts du train complet, sauvegarde et évalue la couverture sur val."""
+    # 1. Lire l'intégralité du split train (180k exemples) pour maximiser la couverture lexicale
     train_stems_all = extract_stems_from_jsonl(train_file)
+    # 2. Dédupliquer et trier par ordre alphabétique pour un fichier reproductible
     vocab = sorted(set(train_stems_all))
     vocab_set = set(vocab)
 
+    # 3. Écrire un stem par ligne en UTF-8 (chargé ensuite en O(1) dans un set Python)
     output_file.parent.mkdir(parents=True, exist_ok=True)
     with output_file.open("w", encoding="utf-8") as fh:
         for stem in vocab:
@@ -79,6 +82,7 @@ def build_vocab(
     print(f"Train lu en entier ({train_file}) : {len(train_stems_all)} exemples")
     print(f"Vocabulaire sauvegardé dans {output_file} : {len(vocab)} stems distincts")
 
+    # 4. Mesurer la couverture sur validation pour estimer le taux de mots hors vocabulaire
     if val_file.exists():
         val_stems_all = extract_stems_from_jsonl(val_file)
         n_val = len(val_stems_all)

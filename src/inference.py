@@ -73,6 +73,7 @@ class SegmentationResult:
     prediction: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        """Construit automatiquement le dictionnaire ``prediction`` s'il est vide."""
         if not self.prediction:
             self.prediction = {
                 "prefixe": self.prefixe,
@@ -106,11 +107,13 @@ class MockStemmerLLM:
     """Simulateur léger de LLM stemmer pour tests et démo sans GPU."""
 
     def __init__(self, affixes: dict[str, Any], vocab: set[str]) -> None:
+        """Initialise le simulateur avec les affixes et le vocabulaire de référence."""
         self.affixes = affixes
         self.vocab = vocab
 
     @staticmethod
     def _word_hash(word: str) -> int:
+        """Calcule un hash déterministe pour simuler différents cas de validation."""
         return int(hashlib.sha256(word.encode("utf-8")).hexdigest()[:8], 16)
 
     def generate(self, word: str) -> str:
@@ -175,6 +178,7 @@ class ArStemEngine:
         use_cpu: bool = False,
         use_mock: bool = False,
     ) -> None:
+        """Charge les ressources (affixes, vocabulaire) et initialise le modèle LLM."""
         self.model_name = model_name
         self.adapter_dir = Path(adapter_dir) if adapter_dir else None
         self.affixes_path = Path(affixes_path)
@@ -329,6 +333,9 @@ class ArStemEngine:
         eff_batch_size = max(1, batch_size)
         raw_outputs: list[str] = []
 
+        # Pour un modèle décodeur causal (auto-régressif), le padding en génération
+        # par lots doit être placé à GAUCHE afin que la génération commence au même
+        # indice (prompt_len) pour tous les mots du lot.
         orig_padding_side = getattr(self.tokenizer, "padding_side", "right")
         self.tokenizer.padding_side = "left"
         try:
@@ -342,6 +349,7 @@ class ArStemEngine:
                 ).to(self.model.device)
                 prompt_len = int(inputs["input_ids"].shape[1])
 
+                # Décodage glouton déterministe (do_sample=False) sans calcul de gradient
                 with torch.no_grad():
                     sequences = self.model.generate(
                         **inputs,
@@ -351,6 +359,7 @@ class ArStemEngine:
                         eos_token_id=self.tokenizer.eos_token_id,
                     )
 
+                # Ne décoder que les nouveaux tokens générés après le prompt
                 gen_tokens = sequences[:, prompt_len:]
                 decoded = self.tokenizer.batch_decode(
                     gen_tokens, skip_special_tokens=True

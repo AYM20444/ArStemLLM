@@ -1,36 +1,45 @@
-# Environnement virtuel et caches Python
+# ==============================================================================
+# ArStemLLM — Fichiers ignorés par Git
+# ==============================================================================
+# Note : L'adaptateur LoRA final (outputs/arstemllm-lora/) est volontairement
+# conservé dans le dépôt (suivi via Git LFS pour adapter_model.safetensors) afin
+# de permettre le test immédiat du modèle entraîné après clonage.
+
+# --- Environnements virtuels et caches Python ---
 .venv/
 venv/
 __pycache__/
 *.py[cod]
+*$py.class
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .ipynb_checkpoints/
 
-# Modèle entraîné et checkpoints (trop lourds pour Git)
-outputs/arstemllm-lora/
+# --- Checkpoints intermédiaires d'entraînement (lourds et inutiles en inférence) ---
 outputs/**/checkpoint-*/
-*.safetensors
+**/optimizer.pt
+**/scheduler.pt
+**/rng_state.pth
 
-
-# Données régénérables avec src/prepare_data.py
+# --- Jeux de données JSONL régénérables via src/prepare_data.py ---
+# (data/dataset_200k_mots.tsv reste suivi pour permettre la régénération exacte)
 data/train.jsonl
 data/val.jsonl
 data/test.jsonl
 
-# Cache Hugging Face et fichiers temporaires
+# --- Caches Hugging Face, logs et suivi d'expériences ---
 .cache/
 huggingface/
 wandb/
 *.log
 
-# Éditeur et système
+# --- Éditeurs, IDE et fichiers système ---
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
 
-# Secrets
+# --- Variables d'environnement et secrets ---
 .env
 *.key
-outputs/arstemllm-lora/adapter_model.safetensors
-outputs/arstemllm-lora/adapter_model.safetensors

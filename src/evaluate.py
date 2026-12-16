@@ -70,6 +70,7 @@ class SystemMetrics:
     temps_moyen_ms: float
 
     def to_dict(self) -> dict[str, Any]:
+        """Sérialise les métriques arrondies pour l'export CSV."""
         return {
             "systeme": self.systeme,
             "n_samples": self.n_samples,
@@ -92,6 +93,8 @@ def wilson_ci_95(
     z: float = 1.959963984540054,
 ) -> tuple[float, float]:
     """Calcule l'intervalle de confiance à 95 % (méthode de Wilson) en pourcentage."""
+    # L'intervalle de Wilson reste bien calibré même lorsque p est proche de 0 ou 1,
+    # contrairement à l'approximation normale symétrique classique.
     if total <= 0:
         return 0.0, 0.0
     p = successes / total
