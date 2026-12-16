@@ -161,6 +161,8 @@ def _compute_metrics_from_predictions(
         pred_stem = pred.get("stem")
         pred_suff = pred.get("suffixe")
 
+        # Une sortie est comptée comme invalide uniquement si elle échoue sans fallback
+        # (cas du mode LLM seul lorsqu'il produit un JSON cassé ou une mauvaise reconstruction).
         if not is_valid and not used_fallback:
             invalid_count += 1
         if used_fallback:
@@ -170,10 +172,13 @@ def _compute_metrics_from_predictions(
             if pred_stem == gold["stem"]:
                 stem_ok += 1
             elif len(pred_stem) < len(gold["stem"]):
+                # Sur-stemming : le stem prédit a été trop tronqué par rapport à la référence
                 over_stem += 1
             elif len(pred_stem) > len(gold["stem"]):
+                # Sous-stemming : des affixes n'ont pas été retirés (stem trop long)
                 under_stem += 1
 
+            # La segmentation complète exige l'égalité exacte des 3 morphèmes
             if (
                 pred_pref == gold["prefixe"]
                 and pred_stem == gold["stem"]
@@ -229,7 +234,7 @@ def evaluate_systems(
     total = len(samples)
     words = [row["mot"] for row in samples]
 
-    # --- (1) Baseline à règles ---
+    # --- (1) Baseline à règles : retrait déterministe d'affixes sans LLM ---
     logger.info("Évaluation de (1) Baseline à règles sur %d mots...", total)
     t0 = time.perf_counter()
     baseline_preds: list[dict[str, Any]] = []
@@ -248,7 +253,9 @@ def evaluate_systems(
         )
     baseline_elapsed = time.perf_counter() - t0
 
-    # --- Génération LLM en une seule passe par lots ---
+    # --- Génération LLM en une seule passe par lots (16 à 32 mots par lot) ---
+    # On génère les sorties brutes une seule fois, puis on les réutilise hors ligne
+    # pour comparer équitablement (2) LLM seul et (3) LLM + filtre vocabulaire.
     logger.info(
         "Génération LLM par lots (batch_size=%d) sur %d mots...",
         batch_size,
@@ -258,7 +265,7 @@ def evaluate_systems(
     raw_outputs = engine.generate_batch(words, batch_size=batch_size)
     gen_elapsed = time.perf_counter() - t_gen_start
 
-    # --- (2) LLM seul (application hors ligne sans filtre) ---
+    # --- (2) LLM seul : évaluation directe des sorties brutes sans filtre ---
     logger.info("Évaluation de (2) LLM seul...")
     t_llm_start = time.perf_counter()
     llm_only_preds: list[dict[str, Any]] = []
@@ -291,7 +298,7 @@ def evaluate_systems(
             )
     llm_only_elapsed = gen_elapsed + (time.perf_counter() - t_llm_start)
 
-    # --- (3) LLM + filtre vocabulaire (application hors ligne sur les mêmes sorties) ---
+    # --- (3) LLM + filtre vocabulaire : validation en aval sur ces mêmes sorties ---
     logger.info("Évaluation de (3) LLM + filtre vocabulaire...")
     t_filt_start = time.perf_counter()
     llm_filtered_preds: list[dict[str, Any]] = []
@@ -322,11 +329,13 @@ def evaluate_systems(
     ]
     all_predictions = {name: preds for name, preds, _ in systems_data}
 
-    # Collecter jusqu'à 100 erreurs représentatives avec la raison du rejet
+    # Collecter jusqu'à 100 erreurs représentatives avec la raison du rejet.
+    # On inspecte en priorité la configuration complète (3), puis (2) si besoin.
     error_rows: list[dict[str, Any]] = []
     for sys_name in ["(3) LLM + filtre vocabulaire", "(2) LLM seul"]:
         preds = all_predictions.get(sys_name, [])
         for gold, pred in zip(samples, preds):
+            # Une prédiction est considérée exacte si les trois morphèmes correspondent au gold
             is_exact = (
                 pred.get("prefixe") == gold["prefixe"]
                 and pred.get("stem") == gold["stem"]
@@ -384,6 +393,7 @@ def plot_comparison(df: pd.DataFrame, output_path: Path) -> None:
         }
     )
 
+    # Barres groupées : 3 séries (Baseline, LLM seul, LLM + filtre vocabulaire)
     fig, ax = plt.subplots(figsize=(13, 6.2), dpi=180)
     n_sys = len(df)
     x_positions = list(range(len(metric_cols)))
@@ -405,7 +415,7 @@ def plot_comparison(df: pd.DataFrame, output_path: Path) -> None:
             zorder=3,
         )
 
-        # Barre d'erreur IC 95% de Wilson sur Accuracy Stem
+        # Barre d'erreur affichant l'intervalle de confiance à 95 % de Wilson sur Accuracy Stem
         if "ic95_inf" in row and "ic95_sup" in row:
             acc_val = float(row["accuracy_stem"])
             err_low = max(0.0, acc_val - float(row["ic95_inf"]))

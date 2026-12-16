@@ -21,15 +21,17 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+# Expression régulière vérifiant que le stem ne contient que des lettres arabes (bloc U+0621–U+064A)
 ARABIC_STEM_RE = re.compile(r"^[\u0621-\u064A]+$")
 DEFAULT_AFFIXES_PATH = Path("config/affixes.json")
 DEFAULT_VOCAB_PATH = Path("config/vocab_stems.txt")
 
-# Statuts et raisons standardisés
+# Statuts et raisons standardisés retournés par validate() et propagés jusqu'à l'UI et l'évaluation
 STATUS_VALID = "valide"
 STATUS_FALLBACK = "fallback"
 STATUS_INVALID = "invalide"
 
+# Motifs exacts d'échec de la validation en aval
 REASON_RECONSTRUCTION = "reconstruction"
 REASON_OUT_OF_VOCAB = "hors_vocabulaire"
 
@@ -80,12 +82,15 @@ class ValidationResult:
 def load_affixes(affixes_path: Path | str = DEFAULT_AFFIXES_PATH) -> dict[str, Any]:
     """Charge la configuration des affixes autorisés depuis un fichier JSON."""
     path = Path(affixes_path)
+    # Si config/affixes.json n'a pas encore été généré par prepare_data.py,
+    # on utilise la liste minimale intégrée pour éviter tout blocage.
     if not path.exists():
         return dict(FALLBACK_DEFAULT_AFFIXES)
 
     with path.open("r", encoding="utf-8") as fh:
         data: dict[str, Any] = json.load(fh)
 
+    # Normalise les clés optionnelles pour garantir une structure homogène
     data.setdefault("prefixes", [])
     data.setdefault("suffixes", [])
     data.setdefault("prefix_clitics", data["prefixes"])
@@ -105,6 +110,7 @@ def load_vocab(vocab_path: Path | str = DEFAULT_VOCAB_PATH) -> set[str]:
         )
         return set()
 
+    # Chargement dans un set Python pour une recherche O(1) lors de la validation
     with path.open("r", encoding="utf-8") as fh:
         return {line.strip() for line in fh if line.strip()}
 
@@ -119,6 +125,7 @@ def parse_segmentation_json(raw_output: str) -> dict[str, str] | None:
     if not isinstance(parsed, dict):
         return None
 
+    # On exige exactement les trois clés attendues (ni plus, ni moins) avec valeurs texte
     expected_keys = {"prefixe", "stem", "suffixe"}
     if set(parsed.keys()) != expected_keys:
         return None
@@ -184,6 +191,7 @@ def rule_based_segment(
 ) -> tuple[str, str, str]:
     """Fallback déterministe à base de règles (retrait des affixes les plus longs)."""
     affix_cfg = affixes if affixes is not None else load_affixes()
+    # Un mot d'au moins 3 lettres doit conserver un stem d'au moins 2 caractères
     min_stem_len = 2 if len(word) >= 3 else 1
 
     prefix_candidates = _build_affix_candidates(
@@ -195,9 +203,11 @@ def rule_based_segment(
         affix_cfg.get("suffix_freq", {}),
     )
 
+    # Valeur par défaut (aucun affixe retiré) si aucune découpe valide n'est trouvée
     best_score: tuple[int, int] | None = None
     best_seg = ("", word, "")
 
+    # Filtrage préalable des préfixes et suffixes compatibles avec les bords du mot
     matching_prefixes = [
         item for item in prefix_candidates if word.startswith(item[0])
     ]
@@ -205,18 +215,24 @@ def rule_based_segment(
         item for item in suffix_candidates if word.endswith(item[0])
     ]
 
+    # Recherche de la paire (préfixe, suffixe) maximisant d'abord la longueur retirée,
+    # puis la fréquence observée dans le corpus d'entraînement.
+    # Parcourt toutes les paires (préfixe compatible, suffixe compatible) sans chevauchement
     for p_surf, p_canon, p_freq in matching_prefixes:
         p_len = len(p_surf)
         for s_surf, s_canon, s_freq in matching_suffixes:
             s_len = len(s_surf)
+            # Le préfixe et le suffixe ne doivent pas consommer tout le mot
             if p_len + s_len >= len(word):
                 continue
             stem = word[p_len : len(word) - s_len if s_len > 0 else len(word)]
+            # Rejette les stems trop courts ou contenant des caractères non arabes
             if len(stem) < min_stem_len:
                 continue
             if not ARABIC_STEM_RE.match(stem):
                 continue
 
+            # Critère de sélection : longueur totale d'affixes retirée, puis fréquence combinée
             score = (p_len + s_len, p_freq + s_freq)
             if best_score is None or score > best_score:
                 best_score = score

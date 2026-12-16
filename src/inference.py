@@ -118,6 +118,7 @@ class MockStemmerLLM:
 
     def generate(self, word: str) -> str:
         """Génère une sortie JSON brute simulée pour un mot arabe."""
+        # Exemples emblématiques utilisés dans les démonstrations de l'interface
         iconic_examples = {
             "ولينصرن": ("و+ل", "ينصر", "ن"),
             "التايوانية": ("ال", "تايواني", "ة"),
@@ -134,6 +135,8 @@ class MockStemmerLLM:
                 separators=(",", ":"),
             )
 
+        # Pour les autres mots, on simule des erreurs réalistes selon le hash du mot
+        # afin de pouvoir tester les deux branches de fallback sur CPU sans GPU.
         pref, stem, suff = rule_based_segment(word, self.affixes)
         bucket = self._word_hash(word) % 25
 
@@ -198,12 +201,14 @@ class ArStemEngine:
 
     def _initialize_backend(self) -> None:
         """Initialise soit le mode démo mock, soit le modèle HuggingFace + LoRA."""
+        # Vérifie la présence de l'adaptateur LoRA (adapter_config.json + poids)
         adapter_exists = (
             self.adapter_dir is not None
             and self.adapter_dir.exists()
             and (self.adapter_dir / "adapter_config.json").exists()
         )
 
+        # Cas 1 : Mode démo légère CPU (simulateur déterministe, aucun poids téléchargé)
         if self.use_mock:
             self.mock_llm = MockStemmerLLM(self.affixes, self.vocab)
             self.adapter_loaded = adapter_exists
@@ -218,17 +223,21 @@ class ArStemEngine:
             )
             return
 
+        # Cas 2 : Chargement réel de Qwen2.5-1.5B-Instruct (+ adaptateur LoRA PEFT)
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
         has_cuda = torch.cuda.is_available() and not self.use_cpu
         model_kwargs: dict[str, Any] = {"trust_remote_code": True}
 
         if has_cuda:
+            # Sélection automatique de la précision selon l'architecture GPU :
+            # Ampere/Ada (compute capability >= 8, ex. RTX 4060) -> bfloat16 ; sinon float16.
             major, _minor = torch.cuda.get_device_capability(0)
             compute_dtype = torch.bfloat16 if major >= 8 else torch.float16
             try:
                 from transformers import BitsAndBytesConfig
 
+                # Quantification QLoRA 4 bits NF4 pour tenir confortablement dans 8 Go de VRAM
                 model_kwargs["quantization_config"] = BitsAndBytesConfig(
                     load_in_4bit=True,
                     bnb_4bit_quant_type="nf4",
@@ -241,8 +250,10 @@ class ArStemEngine:
                 model_kwargs["torch_dtype"] = compute_dtype
                 model_kwargs["device_map"] = "auto"
         else:
+            # Sur CPU, float32 reste le format le plus compatible
             model_kwargs["torch_dtype"] = torch.float32
 
+        # On privilégie le tokenizer sauvegardé avec l'adaptateur LoRA s'il existe
         tokenizer_source = (
             str(self.adapter_dir)
             if adapter_exists
@@ -263,6 +274,7 @@ class ArStemEngine:
             self.model_name, **model_kwargs
         )
 
+        # Attache l'adaptateur LoRA fine-tuné par-dessus le modèle de base gelé
         if adapter_exists and self.adapter_dir is not None:
             try:
                 from peft import PeftModel  # type: ignore[import-not-found]
@@ -304,6 +316,7 @@ class ArStemEngine:
     def _build_prompt(self, word: str) -> str:
         """Construit le prompt chat Qwen pour un mot donné."""
         assert self.tokenizer is not None
+        # Construction du prompt au format chat Qwen2.5 (identique à celui utilisé en entraînement)
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
             {"role": "user", "content": word},
@@ -377,6 +390,8 @@ class ArStemEngine:
         use_filter: bool = True,
     ) -> SegmentationResult:
         """Applique ou non le filtre vocabulaire sur une sortie brute du LLM."""
+        # Mode filtré (configuration 3) : validation en aval (reconstruction + vocabulaire)
+        # et bascule sur le segmenteur à règles en cas d'échec.
         if use_filter:
             res = validate(word, raw_output, self.vocab, affixes=self.affixes)
             return SegmentationResult(
@@ -391,6 +406,8 @@ class ArStemEngine:
                 used_fallback=res.used_fallback,
             )
 
+        # Mode sans filtre (configuration 2 : LLM seul) : on conserve la sortie brute
+        # du modèle telle quelle, même si la reconstruction ou le JSON échoue.
         parsed = parse_segmentation_json(raw_output)
         if parsed is not None:
             reconstructed = (

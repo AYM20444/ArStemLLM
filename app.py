@@ -17,6 +17,7 @@ import pandas as pd
 import streamlit as st
 import torch
 
+# Chemin racine du projet ajouté au PYTHONPATH pour permettre `streamlit run app.py`
 _PROJECT_ROOT = Path(__file__).resolve().parent
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
@@ -245,6 +246,8 @@ st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 @st.cache_resource(show_spinner="Chargement du modèle ArStemLLM...")
 def load_stemmer_engine(adapter_dir: str | None, use_mock: bool) -> ArStemEngine:
     """Charge et met en cache le moteur d'inférence ArStemLLM."""
+    # cache_resource conserve le modèle et le vocabulaire en mémoire entre les interactions
+    # Streamlit afin d'éviter un rechargement GPU/CPU à chaque clic utilisateur.
     return ArStemEngine(
         model_name=DEFAULT_BASE_MODEL,
         adapter_dir=adapter_dir,
@@ -275,6 +278,8 @@ def render_png_image(img_path: Path, alt_text: str) -> None:
     """Affiche une image PNG encodée en base64 dans un conteneur stylisé."""
     if not img_path.exists():
         return
+    # Encodage inline en base64 (data URI) pour garantir l'affichage dans tous les navigateurs
+    # sans dépendre du cache média temporaire (/media/...) de Streamlit.
     b64 = load_image_b64_cached(img_path, img_path.stat().st_mtime)
     if not b64:
         return
@@ -313,6 +318,7 @@ def render_word_card(res: SegmentationResult, use_filter: bool, show_raw: bool) 
     """Affiche la carte HTML stylisée pour un mot segmenté."""
     status_cls, status_icon, status_label = _status_badge_class_and_icon(res.status)
 
+    # Échappement HTML des chaînes arabes pour un rendu sûr dans st.markdown
     prefix_disp = html.escape(res.prefixe) if res.prefixe else "—"
     stem_disp = html.escape(res.stem) if res.stem else "—"
     suffix_disp = html.escape(res.suffixe) if res.suffixe else "—"
@@ -320,6 +326,7 @@ def render_word_card(res: SegmentationResult, use_filter: bool, show_raw: bool) 
     prefix_empty_cls = "" if res.prefixe else " badge-empty"
     suffix_empty_cls = "" if res.suffixe else " badge-empty"
 
+    # Affiche la raison du fallback (ou confirmation de validation si filtre actif)
     if res.reason:
         reason_html = (
             "<div class='reason-box'>"
@@ -383,6 +390,7 @@ st.session_state.setdefault("arabic_input", "ولينصرن التايوانية
 # --- Barre latérale : choix du modèle LoRA et du filtre vocabulaire ---
 with st.sidebar:
     st.subheader("Modèle & Adaptateur LoRA")
+    # Découvre automatiquement les adaptateurs LoRA disponibles dans outputs/
     discovered = [p.as_posix() for p in discover_lora_adapters(_PROJECT_ROOT / "outputs")]
     adapter_options: list[str] = []
     for candidate in [DEFAULT_ADAPTER_DIR.as_posix(), *discovered]:
@@ -415,6 +423,7 @@ with st.sidebar:
         help="Active un simulateur léger pour tester l'interface sur CPU sans charger Qwen2.5-1.5B.",
     )
 
+    # Unique interrupteur du filtre en aval : vérifie reconstruction + vocabulaire
     st.subheader("Validation en aval")
     use_vocab_filter = st.toggle(
         "Filtre vocabulaire",

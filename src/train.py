@@ -49,6 +49,8 @@ class AssistantOnlyDataCollator:
         batch_attention_mask: list[list[int]] = []
         batch_labels: list[list[int]] = []
 
+        # Padding à droite pour aligner toutes les séquences du batch à max_len.
+        # Les positions de padding dans labels reçoivent -100 pour être ignorées par la CrossEntropyLoss.
         for feat in features:
             pad_len = max_len - len(feat["input_ids"])
             batch_input_ids.append(feat["input_ids"] + [self.pad_token_id] * pad_len)
@@ -80,6 +82,8 @@ def tokenize_assistant_only(
     messages: list[dict[str, str]] = example["messages"]
     prompt_messages = messages[:-1]
 
+    # Calcul de la longueur du prompt (system + user) afin de savoir où commence
+    # la réponse JSON de l'assistant dans la séquence complète.
     prompt_text = tokenizer.apply_chat_template(
         prompt_messages,
         tokenize=False,
@@ -579,7 +583,7 @@ def main() -> None:
             desc="Tokenisation val",
         )
 
-    # Quantification QLoRA 4 bits si GPU CUDA
+    # Chargement du modèle de base en 4 bits (NF4) sur GPU pour tenir dans 8 Go de VRAM
     compute_dtype = (
         torch.bfloat16 if use_bf16 else (torch.float16 if use_fp16 else torch.float32)
     )
@@ -603,6 +607,7 @@ def main() -> None:
         use_fp16,
     )
     model = AutoModelForCausalLM.from_pretrained(args.model_name, **model_kwargs)
+    # use_cache=False est requis lors de l'activation du gradient checkpointing
     model.config.use_cache = False
 
     if has_cuda:
@@ -610,7 +615,8 @@ def main() -> None:
     else:
         model.gradient_checkpointing_enable()
 
-    # Configuration LoRA
+    # Construction de la configuration LoRA : on adapte toutes les projections linéaires
+    # de l'attention (q/k/v/o) et du MLP (gate/up/down) pour bien capturer la morphologie arabe.
     lora_config = LoraConfig(
         r=args.lora_r,
         lora_alpha=args.lora_alpha,

@@ -49,17 +49,18 @@ def clean_dataset(df: pd.DataFrame) -> pd.DataFrame:
     for col in ["mot", "prefixe", "stem", "suffixe"]:
         cleaned[col] = cleaned[col].astype(str).str.strip()
 
-    # Supprimer les lignes avec mot ou stem vide
+    # 1. Supprimer les lignes incomplètes (mot ou stem manquant)
     cleaned = cleaned[(cleaned["mot"] != "") & (cleaned["stem"] != "")]
 
-    # Supprimer les doublons sur le mot
+    # 2. Dédupliquer sur le mot pour éviter toute fuite entre train / val / test
     cleaned = cleaned.drop_duplicates(subset=["mot"], keep="first")
 
-    # Vérifier que le stem ne contient que des lettres arabes (U+0621–U+064A)
+    # 3. Vérifier que le stem ne contient que des lettres arabes (U+0621–U+064A)
     valid_arabic = cleaned["stem"].map(lambda s: bool(ARABIC_STEM_RE.match(s)))
     cleaned = cleaned[valid_arabic]
 
-    # Vérifier la propriété exacte de reconstruction
+    # 4. Vérifier l'invariant fondamental de reconstruction exacte du dataset :
+    # prefixe (sans '+') + stem + suffixe (sans '+') == mot
     reconstructed = (
         cleaned["prefixe"].str.replace("+", "", regex=False)
         + cleaned["stem"]
@@ -94,6 +95,7 @@ def split_dataset(
     Returns:
         Tuple (train_df, val_df, test_df).
     """
+    # Mélange reproductible (random_state=seed) avant découpage séquentiel 90 % / 5 % / 5 %
     shuffled = df.sample(frac=1.0, random_state=seed).reset_index(drop=True)
     n_total = len(shuffled)
     n_train = int(n_total * train_ratio)
@@ -122,6 +124,8 @@ def build_chat_record(row: dict[str, str]) -> dict[str, object]:
     Returns:
         Dictionnaire prêt à être sérialisé en JSONL.
     """
+    # Réponse cible sérialisée en JSON compact (sans espaces superflus) pour minimiser
+    # le nombre de tokens générés par le LLM lors de l'entraînement et de l'inférence.
     target_json = json.dumps(
         {
             "prefixe": row["prefixe"],
@@ -131,6 +135,7 @@ def build_chat_record(row: dict[str, str]) -> dict[str, object]:
         ensure_ascii=False,
         separators=(",", ":"),
     )
+    # Format conversationnel Qwen (messages) + colonnes brutes conservées pour l'évaluation
     return {
         "messages": [
             {"role": "system", "content": SYSTEM_PROMPT},
@@ -175,9 +180,12 @@ def extract_affixes(train_df: pd.DataFrame, min_freq: int = 10) -> dict[str, obj
     prefix_clitic_counter: Counter[str] = Counter()
     suffix_clitic_counter: Counter[str] = Counter()
 
+    # Extraction effectuée EXCLUSIVEMENT sur train_df afin d'éviter toute fuite
+    # d'information depuis les jeux de validation ou de test.
     for pref in train_df["prefixe"]:
         if pref:
             prefix_counter[pref] += 1
+            # Décompose aussi les affixes composés (ex. "و+ب") en clitiques élémentaires
             for clitic in pref.split("+"):
                 if clitic:
                     prefix_clitic_counter[clitic] += 1
@@ -189,6 +197,7 @@ def extract_affixes(train_df: pd.DataFrame, min_freq: int = 10) -> dict[str, obj
                 if clitic:
                     suffix_clitic_counter[clitic] += 1
 
+    # Filtrage par fréquence minimale (min_freq) pour écarter les cas bruités/rares
     prefixes_freq = {
         k: v for k, v in prefix_counter.most_common() if v >= min_freq
     }

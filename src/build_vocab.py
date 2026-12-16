@@ -36,12 +36,14 @@ def extract_stems_from_jsonl(jsonl_path: Path) -> list[str]:
         )
 
     stems: list[str] = []
+    # Lecture ligne par ligne en streaming pour ne pas saturer la RAM sur 180 000 lignes
     with jsonl_path.open("r", encoding="utf-8") as fh:
         for line_num, line in enumerate(fh, start=1):
             stripped = line.strip()
             if not stripped:
                 continue
             row = json.loads(stripped)
+            # Récupération du stem gold nettoyé (sans espaces parasites)
             stem = str(row.get("stem", "")).strip()
             if stem:
                 stems.append(stem)
@@ -86,9 +88,11 @@ def build_vocab(
     if val_file.exists():
         val_stems_all = extract_stems_from_jsonl(val_file)
         n_val = len(val_stems_all)
+        # Couverture par occurrences (proportion des mots de val dont le stem est connu)
         covered_examples = sum(1 for s in val_stems_all if s in vocab_set)
         cov_pct = (100.0 * covered_examples / n_val) if n_val > 0 else 0.0
 
+        # Couverture par types (proportion des stems distincts de val présents dans vocab)
         val_unique = set(val_stems_all)
         covered_unique = sum(1 for s in val_unique if s in vocab_set)
         unique_cov_pct = (
