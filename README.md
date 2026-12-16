@@ -1,6 +1,15 @@
 # ArStemLLM
 
-Stemmer arabe basé sur un LLM fine-tuné (**Qwen/Qwen2.5-1.5B-Instruct**, QLoRA 4 bits) associé à une couche de filtrage morphologique et probabiliste en **3 niveaux** et une interface web **Streamlit**.
+Stemmer arabe basé sur un LLM fine-tuné (**Qwen/Qwen2.5-1.5B-Instruct**, QLoRA 4 bits) associé à un **filtre en aval par vocabulaire** simple et explicable, et une interface web **Streamlit**.
+
+## Principe du filtre en aval (comparaison avec le vocabulaire)
+
+Après génération de la segmentation JSON (`prefixe`, `stem`, `suffixe`) par le LLM, une validation déterministe en aval (`validate(word, prediction, vocab)` dans `src/filter_layer.py`) vérifie deux règles simples :
+
+1. **Reconstruction** : `prefixe (sans '+') + stem + suffixe (sans '+') == mot`.
+2. **Vocabulaire** : le `stem` prédit appartient au vocabulaire de référence (`config/vocab_stems.txt`), extrait de l'intégralité de `data/train.jsonl` via `src/build_vocab.py`.
+
+Si les deux règles sont satisfaites, la sortie est marquée `valide`. Si l'une échoue, aucune relance n'est effectuée : le système bascule sur le segmenteur déterministe à base de règles (`rule_based_segment`) et marque `status="fallback"` avec la raison exacte (`"reconstruction"` ou `"hors_vocabulaire"`).
 
 ## Structure du projet
 
@@ -9,8 +18,8 @@ ArStemLLM/
 ├── .streamlit/
 │   └── config.toml           # Thème sombre minimaliste
 ├── config/
-│   ├── affixes.json          # Affixes autorisés extraits du train
-│   └── filter.json           # Seuil de confiance et paramètres du filtre
+│   ├── affixes.json          # Affixes autorisés extraits du train (fallback à règles)
+│   └── vocab_stems.txt       # Vocabulaire des stems distincts extrait de tout train.jsonl
 ├── data/
 │   ├── dataset_200k_mots.tsv # Dataset source (200 000 mots arabes)
 │   ├── train.jsonl           # Split train (90 %)
@@ -20,19 +29,18 @@ ArStemLLM/
 │   ├── arstemllm-lora/       # Adaptateur LoRA entraîné + checkpoints
 │   ├── training_log.csv      # Historique loss train / validation
 │   ├── loss_curve.png        # Courbe d'apprentissage train vs val
-│   ├── threshold_curve.png   # Courbe couverture vs accuracy (calibration)
-│   ├── results.csv           # Métriques d'ablation (5 configurations)
-│   ├── errors_sample.csv     # Échantillon de 100 erreurs d'analyse
+│   ├── results.csv           # Métriques comparatives (3 configurations + IC 95 % Wilson)
+│   ├── errors_sample.csv     # Échantillon de 100 erreurs avec raison du rejet
 │   └── comparison.png        # Graphique comparatif en barres groupées
 ├── scripts/
 │   └── run_all.ps1           # Pipeline complet Windows PowerShell
 ├── src/
 │   ├── prepare_data.py       # Nettoyage, split 90/5/5 (seed=42), JSONL chat, affixes
 │   ├── train.py              # Fine-tuning QLoRA (RTX 4060 8 Go, bf16/fp16 auto)
-│   ├── filter_layer.py       # Couche de filtrage 3 niveaux (amont, aval, probabiliste)
-│   ├── inference.py          # Chargement Qwen2.5 + LoRA, scoring et mode démo CPU
-│   ├── calibrate_threshold.py# Calibration du seuil probabiliste sur val.jsonl
-│   └── evaluate.py           # Benchmark par ablation (5 configurations)
+│   ├── build_vocab.py        # Extraction de config/vocab_stems.txt + couverture sur val.jsonl
+│   ├── filter_layer.py       # Validation en aval (reconstruction + vocabulaire + fallback)
+│   ├── inference.py          # Chargement Qwen2.5 + LoRA, vocabulaire et génération par lots
+│   └── evaluate.py           # Benchmark comparatif des 3 configurations
 ├── app.py                    # Interface Streamlit ArStemLLM
 ├── requirements.txt
 └── README.md
@@ -62,6 +70,8 @@ pip install -r requirements.txt
 
 ## Pipeline complet en une commande
 
+Enchaîne `prepare_data` -> `train` -> `build_vocab` -> `evaluate` :
+
 ```powershell
 .\scripts\run_all.ps1
 ```
@@ -69,7 +79,7 @@ pip install -r requirements.txt
 Pour un test rapide sans GPU (mode simulation CPU) :
 
 ```powershell
-.\scripts\run_all.ps1 -SkipPrepare -UseCpu -MaxValSamples 500 -MaxTestSamples 500
+.\scripts\run_all.ps1 -SkipPrepare -UseCpu -MaxTestSamples 500
 ```
 
 ## Exécution étape par étape (depuis la racine du projet)
@@ -86,7 +96,7 @@ Options : `--min_affix_freq 10`, `--seed 42`.
 
 ### 2. Entraînement QLoRA local (RTX 4060 8 Go VRAM)
 
-Fine-tune `Qwen/Qwen2.5-1.5B-Instruct` sur tout le jeu d'entraînement (loss assistant-only) avec détection automatique `bf16` (compute capability >= 8, ex. RTX 4060 = 8.9) ou `fp16` sur GPU plus ancien :
+Fine-tune `Qwen/Qwen2.5-1.5B-Instruct` sur le jeu d'entraînement (loss assistant-only) avec détection automatique `bf16` (compute capability >= 8, ex. RTX 4060 = 8.9) ou `fp16` sur GPU plus ancien :
 - QLoRA 4 bits NF4 (`double_quant=True`), `gradient_checkpointing=True`
 - `batch_size=4`, `grad_accum=8`, `max_seq_len=64`, `epochs=3`, `lr=1e-4`
 - LoRA `r=32`, `lora_alpha=64`, `lora_dropout=0.05`, scheduler `cosine`, `warmup_steps` (3 %)
@@ -110,45 +120,41 @@ python src/train.py --max_train_samples 10000 --epochs 1
 
 Génère l'adaptateur dans `outputs/arstemllm-lora/`, les logs dans `outputs/training_log.csv` et la courbe dans `outputs/loss_curve.png`.
 
-### 3. Calibration du seuil probabiliste
+### 3. Construction du vocabulaire des stems
 
-Calibre automatiquement le seuil de confiance sur `data/val.jsonl` pour maximiser l'accuracy des prédictions acceptées tout en gardant au moins 90 % de couverture, met à jour `config/filter.json` et sauvegarde `outputs/threshold_curve.png` :
+Lit **tout** `data/train.jsonl`, extrait l'ensemble des stems distincts dans `config/vocab_stems.txt` (UTF-8, un stem par ligne) et affiche le taux de couverture sur `data/val.jsonl` :
 
 ```powershell
-# Avec GPU et adaptateur LoRA :
-python src/calibrate_threshold.py --max_val_samples 1000 --min_coverage 0.90
-
-# Sans GPU (mode démo CPU) :
-python src/calibrate_threshold.py --use_cpu --max_val_samples 1000
+python src/build_vocab.py
 ```
 
 ### 4. Inférence en ligne de commande
 
+Charge `config/vocab_stems.txt` au démarrage et applique le filtre vocabulaire en aval par défaut :
+
 ```powershell
-# Avec GPU / adaptateur LoRA (filtres aval + probabiliste actifs par défaut) :
+# Avec GPU / adaptateur LoRA (filtre vocabulaire actif par défaut) :
 python src/inference.py --text "ولينصرن التايوانية شراكة"
 
-# Activer aussi le filtre en amont :
-python src/inference.py --upstream --text "ولينصرن التايوانية شراكة"
+# Sans filtre (sortie brute du LLM) :
+python src/inference.py --no_filter --text "ولينصرن التايوانية شراكة"
 
 # Mode démo légère sans GPU :
 python src/inference.py --use_cpu --text "ولينصرن التايوانية شراكة"
 ```
 
-### 5. Évaluation par ablation (5 configurations)
+### 5. Évaluation comparative (3 configurations)
 
 Compare sur `data/test.jsonl` :
 1. `(1) Baseline à règles`
 2. `(2) LLM seul`
-3. `(3) LLM + aval`
-4. `(4) LLM + aval + probabiliste`
-5. `(5) LLM + amont + aval + probabiliste`
+3. `(3) LLM + filtre vocabulaire`
 
-Génère `outputs/results.csv`, `outputs/comparison.png` et `outputs/errors_sample.csv` (100 erreurs) :
+Le LLM génère les prédictions **une seule fois par mot** (par lots de 16 à 32 mots), puis le filtre vocabulaire est appliqué hors ligne sur ces mêmes sorties. Calcule les intervalles de confiance à 95 % (méthode de Wilson) pour l'accuracy du stem et génère `outputs/results.csv`, `outputs/comparison.png` et `outputs/errors_sample.csv` (avec la raison du rejet) :
 
 ```powershell
 # Avec GPU et adaptateur LoRA :
-python src/evaluate.py --max_test_samples 1000
+python src/evaluate.py --max_test_samples 1000 --batch_size 24
 
 # Sans GPU (mode démo CPU) :
 python src/evaluate.py --use_cpu --max_test_samples 1000

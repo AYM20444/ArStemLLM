@@ -1,9 +1,9 @@
 """Interface Web Streamlit pour ArStemLLM.
 
 Style minimaliste sombre (cartes #161B22, accent dégradé bleu/violet, texte
-arabe RTL en Cairo / Noto Naskh Arabic). Permet de configurer les 3 niveaux de
-filtrage (amont, aval, probabiliste), le seuil de confiance et l'adaptateur LoRA,
-d'inspecter les prédictions et de consulter les courbes et métriques d'évaluation.
+arabe RTL en Cairo / Noto Naskh Arabic). Permet d'activer ou désactiver le
+filtre vocabulaire en aval, d'inspecter la segmentation (préfixe, stem, suffixe),
+le statut (valide ou fallback) et sa raison, ainsi que l'onglet Évaluation.
 """
 
 from __future__ import annotations
@@ -21,14 +21,11 @@ if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
 
 from src.filter_layer import (  # noqa: E402
-    DEFAULT_FILTER_CONFIG_PATH,
-    FilterConfig,
+    REASON_OUT_OF_VOCAB,
+    REASON_RECONSTRUCTION,
     STATUS_FALLBACK,
     STATUS_INVALID,
-    STATUS_REJECTED_CONFIDENCE,
-    STATUS_RETRIED,
     STATUS_VALID,
-    load_filter_settings,
 )
 from src.inference import (  # noqa: E402
     ArStemEngine,
@@ -129,18 +126,6 @@ CUSTOM_CSS = """
         border: 1px solid rgba(74, 222, 128, 0.35);
     }
 
-    .status-retried {
-        background-color: rgba(245, 158, 11, 0.14);
-        color: #FBBF24;
-        border: 1px solid rgba(251, 191, 36, 0.38);
-    }
-
-    .status-rejected {
-        background-color: rgba(249, 115, 22, 0.14);
-        color: #FB923C;
-        border: 1px solid rgba(251, 146, 60, 0.38);
-    }
-
     .status-fallback {
         background-color: rgba(244, 63, 94, 0.14);
         color: #FB7185;
@@ -216,63 +201,26 @@ CUSTOM_CSS = """
         border-style: dashed;
     }
 
-    .confidence-container {
-        margin-top: 0.9rem;
-        padding-top: 0.75rem;
-        border-top: 1px solid #21262D;
-    }
-
-    .confidence-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        font-size: 0.82rem;
-        color: #CBD5E1;
-        margin-bottom: 0.35rem;
-        gap: 0.5rem;
-        flex-wrap: wrap;
-    }
-
-    .confidence-track {
-        width: 100%;
-        height: 8px;
-        border-radius: 999px;
-        background-color: #0D1117;
-        border: 1px solid #21262D;
-        overflow: hidden;
-    }
-
-    .confidence-fill {
-        height: 100%;
-        border-radius: 999px;
-        transition: width 0.25s ease;
-    }
-
-    .method-chips {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.35rem;
-        margin-top: 0.55rem;
-    }
-
-    .method-chip {
-        font-size: 0.72rem;
-        padding: 0.15rem 0.55rem;
-        border-radius: 6px;
-        background-color: rgba(99, 102, 241, 0.12);
-        border: 1px solid rgba(129, 140, 248, 0.28);
-        color: #C7D2FE;
-    }
-
-    .rules-box {
+    .reason-box {
         margin-top: 0.85rem;
-        padding: 0.65rem 0.85rem;
+        padding: 0.6rem 0.85rem;
         border-radius: 8px;
         background-color: rgba(244, 63, 94, 0.08);
         border: 1px solid rgba(244, 63, 94, 0.28);
         color: #FDA4AF;
         font-size: 0.84rem;
         line-height: 1.45;
+    }
+
+    .reason-box-ok {
+        margin-top: 0.85rem;
+        padding: 0.55rem 0.85rem;
+        border-radius: 8px;
+        background-color: rgba(34, 197, 94, 0.07);
+        border: 1px solid rgba(74, 222, 128, 0.25);
+        color: #86EFAC;
+        font-size: 0.82rem;
+        line-height: 1.4;
     }
 
     .raw-box {
@@ -313,24 +261,27 @@ def load_csv_cached(csv_path: Path) -> pd.DataFrame | None:
 
 
 def _status_badge_class_and_icon(status: str) -> tuple[str, str, str]:
-    """Associe classe CSS, icône et libellé lisible au statut de filtrage."""
+    """Associe classe CSS, icône et libellé au statut."""
     normalized = status.lower()
     if normalized == STATUS_VALID:
-        return "status-valid", "✓", "valide"
-    if normalized == STATUS_RETRIED:
-        return "status-retried", "↻", "relancé"
-    if normalized == STATUS_REJECTED_CONFIDENCE:
-        return "status-rejected", "⚠", "rejeté_confiance"
+        return "status-valid", "✓", STATUS_VALID
     if normalized in (STATUS_FALLBACK, STATUS_INVALID):
         return "status-fallback", "!", normalized
     return "status-unfiltered", "•", status
 
 
-def render_word_card(
-    res: SegmentationResult,
-    threshold: float,
-    show_raw: bool,
-) -> None:
+def _format_reason_text(reason: str, status: str) -> str:
+    """Produit une explication lisible de la raison du statut."""
+    if reason == REASON_RECONSTRUCTION:
+        return "Raison : <code>reconstruction</code> (préfixe + stem + suffixe ≠ mot)."
+    if reason == REASON_OUT_OF_VOCAB:
+        return "Raison : <code>hors_vocabulaire</code> (stem absent de <code>config/vocab_stems.txt</code>)."
+    if status == STATUS_VALID:
+        return "Raison : aucune — reconstruction exacte et stem présent dans le vocabulaire."
+    return f"Raison : <code>{html.escape(reason)}</code>"
+
+
+def render_word_card(res: SegmentationResult, use_filter: bool, show_raw: bool) -> None:
     """Affiche la carte HTML stylisée pour un mot segmenté."""
     status_cls, status_icon, status_label = _status_badge_class_and_icon(res.status)
 
@@ -341,28 +292,20 @@ def render_word_card(
     prefix_empty_cls = "" if res.prefixe else " badge-empty"
     suffix_empty_cls = "" if res.suffixe else " badge-empty"
 
-    conf_pct = max(0.0, min(100.0, float(res.confidence_score) * 100.0))
-    if res.confidence_score >= threshold:
-        bar_color = "linear-gradient(90deg, #38BDF8 0%, #4ADE80 100%)"
-    elif res.confidence_score >= threshold * 0.75:
-        bar_color = "linear-gradient(90deg, #F59E0B 0%, #FBBF24 100%)"
-    else:
-        bar_color = "linear-gradient(90deg, #F43F5E 0%, #FB7185 100%)"
-
-    methods = res.applied_methods if res.applied_methods else ["aucun filtre"]
-    method_chips_html = "".join(
-        f"<span class='method-chip'>{html.escape(m)}</span>" for m in methods
-    )
-
-    rules_html = ""
-    if res.failed_rules:
-        items = "".join(f"<li>{html.escape(rule)}</li>" for rule in res.failed_rules)
-        rules_html = (
-            "<div class='rules-box'>"
-            "<strong>Règles échouées :</strong>"
-            f"<ul style='margin:0.35rem 0 0 1.1rem; padding:0;'>{items}</ul>"
+    if res.reason:
+        reason_html = (
+            "<div class='reason-box'>"
+            f"{_format_reason_text(res.reason, res.status)}"
             "</div>"
         )
+    elif use_filter:
+        reason_html = (
+            "<div class='reason-box-ok'>"
+            f"{_format_reason_text('', res.status)}"
+            "</div>"
+        )
+    else:
+        reason_html = ""
 
     raw_html = ""
     if show_raw:
@@ -395,17 +338,7 @@ def render_word_card(
                 <span class="morpheme-value" lang="ar" dir="rtl">{suffix_disp}</span>
             </div>
         </div>
-        <div class="confidence-container">
-            <div class="confidence-header">
-                <span>Score de confiance : <strong>{res.confidence_score:.2f}</strong> ({conf_pct:.1f}%)</span>
-                <span style="color:#94A3B8;">moy. stem {res.stem_mean_prob:.2f} · min {res.stem_min_prob:.2f}</span>
-            </div>
-            <div class="confidence-track">
-                <div class="confidence-fill" style="width:{conf_pct:.1f}%; background:{bar_color};"></div>
-            </div>
-            <div class="method-chips">{method_chips_html}</div>
-        </div>
-        {rules_html}
+        {reason_html}
         {raw_html}
     </div>
     """
@@ -415,14 +348,12 @@ def render_word_card(
 # --- Initialisation de la session ---
 cli_use_cpu = "--use_cpu" in sys.argv
 default_demo_mode = cli_use_cpu or not torch.cuda.is_available()
-filter_settings = load_filter_settings(DEFAULT_FILTER_CONFIG_PATH)
-default_threshold = float(filter_settings.get("confidence_threshold", 0.65))
 
 st.session_state.setdefault("arabic_input", "ولينصرن التايوانية شراكة")
 
 # --- Barre latérale ---
 with st.sidebar:
-    st.subheader("Modèle & Adaptateur LoRA", icon=":material/tune:")
+    st.subheader("Modèle & Adaptateur LoRA")
     discovered = [p.as_posix() for p in discover_lora_adapters(Path("outputs"))]
     adapter_options: list[str] = []
     for candidate in [DEFAULT_ADAPTER_DIR.as_posix(), *discovered]:
@@ -452,63 +383,30 @@ with st.sidebar:
         "Mode démo légère (sans GPU)",
         value=default_demo_mode,
         key="demo_mode_toggle",
-        help="Active un simulateur léger pour tester l'interface sur CPU sans télécharger Qwen2.5-1.5B.",
+        help="Active un simulateur léger pour tester l'interface sur CPU sans charger Qwen2.5-1.5B.",
     )
 
-    st.subheader("Couche de filtrage (3 niveaux)", icon=":material/filter_alt:")
-    use_upstream = st.toggle(
-        "Filtre en amont",
-        value=False,
-        key="toggle_upstream",
-        help="Génère les découpes morphologiques compatibles (<=20) puis les score via le LLM.",
-    )
-    use_downstream = st.toggle(
-        "Filtre en aval",
+    st.subheader("Validation en aval")
+    use_vocab_filter = st.toggle(
+        "Filtre vocabulaire",
         value=True,
-        key="toggle_downstream",
-        help="Post-validation en 6 règles (JSON, reconstruction, lettres arabes, len>=2, affixes, relance + fallback).",
+        key="toggle_vocab_filter",
+        help="Vérifie la reconstruction exacte et la présence du stem dans config/vocab_stems.txt, sinon applique le fallback à base de règles.",
     )
-    use_probabilistic = st.toggle(
-        "Filtre probabiliste",
-        value=True,
-        key="toggle_probabilistic",
-        help="Calcule la confiance sur les tokens du stem et rejette ou relance sous le seuil.",
-    )
-    confidence_threshold = st.slider(
-        "Seuil de confiance",
-        min_value=0.0,
-        max_value=1.0,
-        value=default_threshold,
-        step=0.01,
-        key="confidence_threshold_slider",
-    )
-    max_retries = st.slider(
-        "Nombre max de relances",
-        min_value=0,
-        max_value=5,
-        value=int(filter_settings.get("max_retries", 2)),
-        key="max_retries_slider",
-    )
-    retry_temperature = st.slider(
-        "Température de relance",
-        min_value=0.0,
-        max_value=1.0,
-        value=float(filter_settings.get("retry_temperature", 0.3)),
-        step=0.05,
-        key="retry_temp_slider",
-    )
-
-    st.caption(f"Base : {DEFAULT_BASE_MODEL}")
 
 # --- Chargement du moteur (caché) ---
 engine = load_stemmer_engine(adapter_path, use_demo_mode)
+
+with st.sidebar:
+    st.caption(f"Vocabulaire : {len(engine.vocab):,} stems".replace(",", " "))
+    st.caption(f"Base : {DEFAULT_BASE_MODEL}")
 
 # --- En-tête ArStemLLM ---
 st.markdown(
     """
     <div class="arstem-hero">
         <h1 class="arstem-title">ArStemLLM</h1>
-        <p class="arstem-subtitle">Stemmer arabe Qwen2.5-1.5B-Instruct (LoRA) avec filtrage morphologique & probabiliste</p>
+        <p class="arstem-subtitle">Stemmer arabe Qwen2.5-1.5B-Instruct (LoRA) avec filtre vocabulaire en aval</p>
     </div>
     """,
     unsafe_allow_html=True,
@@ -549,17 +447,8 @@ with tab_analyze:
             key="analyze_btn",
         )
 
-    active_filter_cfg = FilterConfig(
-        upstream=use_upstream,
-        downstream=use_downstream,
-        probabilistic=use_probabilistic,
-        confidence_threshold=confidence_threshold,
-        max_retries=max_retries,
-        retry_temperature=retry_temperature,
-    )
-
     if analyze_clicked or user_text.strip():
-        results = engine.segment_text(user_text, filter_config=active_filter_cfg)
+        results = engine.segment_text(user_text, use_filter=use_vocab_filter)
         if not results:
             st.info("Saisissez au moins un mot arabe puis cliquez sur Analyser.")
         else:
@@ -567,7 +456,7 @@ with tab_analyze:
             for res in results:
                 render_word_card(
                     res,
-                    threshold=confidence_threshold,
+                    use_filter=use_vocab_filter,
                     show_raw=show_raw_output,
                 )
 
@@ -576,7 +465,6 @@ with tab_eval:
     errors_csv = Path("outputs/errors_sample.csv")
     comparison_png = Path("outputs/comparison.png")
     loss_curve_png = Path("outputs/loss_curve.png")
-    threshold_curve_png = Path("outputs/threshold_curve.png")
 
     eval_df = load_csv_cached(results_csv)
     if eval_df is None or eval_df.empty:
@@ -585,13 +473,17 @@ with tab_eval:
             "Exécutez `python src/evaluate.py --use_cpu` (ou sur GPU) pour générer les métriques."
         )
     else:
-        st.subheader("Métriques comparatives (ablation)", icon=":material/analytics:")
+        st.subheader("Métriques comparatives (3 configurations)")
 
         kpi_row = eval_df.iloc[-1]
         col1, col2, col3, col4 = st.columns(4)
+        ci_help = None
+        if "ic95_inf" in eval_df.columns and "ic95_sup" in eval_df.columns:
+            ci_help = f"IC 95 % Wilson : [{kpi_row['ic95_inf']:.2f}%, {kpi_row['ic95_sup']:.2f}%]"
         col1.metric(
             "Accuracy stem",
             f"{kpi_row['accuracy_stem']:.1f}%",
+            help=ci_help,
             border=True,
             height="stretch",
         )
@@ -619,10 +511,11 @@ with tab_eval:
             "systeme": st.column_config.TextColumn("Configuration"),
             "n_samples": st.column_config.NumberColumn("Échantillons", format="%d"),
             "accuracy_stem": st.column_config.NumberColumn("Accuracy stem", format="%.2f%%"),
+            "ic95_inf": st.column_config.NumberColumn("IC 95% inf", format="%.2f%%"),
+            "ic95_sup": st.column_config.NumberColumn("IC 95% sup", format="%.2f%%"),
             "accuracy_segmentation": st.column_config.NumberColumn("Segmentation exacte", format="%.2f%%"),
             "taux_invalides": st.column_config.NumberColumn("Invalides", format="%.2f%%"),
             "taux_fallback": st.column_config.NumberColumn("Fallback", format="%.2f%%"),
-            "taux_rejet_confiance": st.column_config.NumberColumn("Rejet conf.", format="%.2f%%"),
             "couverture": st.column_config.NumberColumn("Couverture", format="%.2f%%"),
             "sur_stemming": st.column_config.NumberColumn("Sur-stemming", format="%.2f%%"),
             "sous_stemming": st.column_config.NumberColumn("Sous-stemming", format="%.2f%%"),
@@ -636,16 +529,12 @@ with tab_eval:
         )
 
     if comparison_png.exists():
-        st.subheader("Comparaison des 5 configurations", icon=":material/bar_chart:")
+        st.subheader("Comparaison des 3 configurations")
         st.image(str(comparison_png), width="stretch")
 
     if loss_curve_png.exists():
-        st.subheader("Courbe d'entraînement (Train / Validation)", icon=":material/show_chart:")
+        st.subheader("Courbe d'entraînement (Train / Validation)")
         st.image(str(loss_curve_png), width="stretch")
-
-    if threshold_curve_png.exists():
-        st.subheader("Calibration du seuil probabiliste", icon=":material/tune:")
-        st.image(str(threshold_curve_png), width="stretch")
 
     errors_df = load_csv_cached(errors_csv)
     if errors_df is not None and not errors_df.empty:

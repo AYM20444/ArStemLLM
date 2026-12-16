@@ -1,11 +1,15 @@
 ﻿<#
 .SYNOPSIS
-    Pipeline complet ArStemLLM : préparation -> entraînement -> calibration -> évaluation.
+    Pipeline complet ArStemLLM : prepare_data -> train -> build_vocab -> evaluate.
 .DESCRIPTION
-    Enchaîne les 4 étapes du projet depuis la racine du dépôt.
+    Enchaîne les 4 étapes du projet depuis la racine du dépôt :
+      1. Préparation des données (src/prepare_data.py)
+      2. Entraînement QLoRA (src/train.py)
+      3. Construction du vocabulaire des stems (src/build_vocab.py)
+      4. Évaluation des 3 configurations (src/evaluate.py)
     Exemples :
       .\scripts\run_all.ps1
-      .\scripts\run_all.ps1 -UseCpu -MaxValSamples 300 -MaxTestSamples 300
+      .\scripts\run_all.ps1 -SkipPrepare -UseCpu -MaxTestSamples 300
 #>
 
 param(
@@ -13,8 +17,8 @@ param(
     [switch]$UseCpu,
     [int]$MaxTrainSamples = 0,
     [int]$Epochs = 3,
-    [int]$MaxValSamples = 1000,
-    [int]$MaxTestSamples = 1000
+    [int]$MaxTestSamples = 1000,
+    [int]$BatchSize = 24
 )
 
 $ErrorActionPreference = "Stop"
@@ -45,26 +49,26 @@ if (-not $SkipPrepare) {
 }
 
 if ($UseCpu) {
-    Write-Host "[INFO] Mode -UseCpu actif : entraînement QLoRA ignoré (simulation mock pour calibration et évaluation)." -ForegroundColor Yellow
-    Invoke-Step -Title "3/4 Calibration du seuil probabiliste (mode CPU)" -CommandArgs @(
-        "src/calibrate_threshold.py", "--use_cpu", "--max_val_samples", "$MaxValSamples"
-    )
-    Invoke-Step -Title "4/4 Évaluation par ablation (mode CPU)" -CommandArgs @(
-        "src/evaluate.py", "--use_cpu", "--max_test_samples", "$MaxTestSamples"
-    )
+    Write-Host "[INFO] Mode -UseCpu actif : entraînement QLoRA ignoré (mode démo CPU pour l'évaluation)." -ForegroundColor Yellow
 } else {
     $trainArgs = @("src/train.py", "--epochs", "$Epochs")
     if ($MaxTrainSamples -gt 0) {
         $trainArgs += @("--max_train_samples", "$MaxTrainSamples")
     }
     Invoke-Step -Title "2/4 Entraînement QLoRA (Qwen2.5-1.5B-Instruct)" -CommandArgs $trainArgs
+}
 
-    Invoke-Step -Title "3/4 Calibration du seuil probabiliste" -CommandArgs @(
-        "src/calibrate_threshold.py", "--max_val_samples", "$MaxValSamples"
+Invoke-Step -Title "3/4 Construction du vocabulaire des stems (train.jsonl -> config/vocab_stems.txt)" -CommandArgs @(
+    "src/build_vocab.py"
+)
+
+if ($UseCpu) {
+    Invoke-Step -Title "4/4 Évaluation des 3 configurations (mode CPU)" -CommandArgs @(
+        "src/evaluate.py", "--use_cpu", "--max_test_samples", "$MaxTestSamples", "--batch_size", "$BatchSize"
     )
-
-    Invoke-Step -Title "4/4 Évaluation par ablation (5 configurations)" -CommandArgs @(
-        "src/evaluate.py", "--max_test_samples", "$MaxTestSamples"
+} else {
+    Invoke-Step -Title "4/4 Évaluation des 3 configurations" -CommandArgs @(
+        "src/evaluate.py", "--max_test_samples", "$MaxTestSamples", "--batch_size", "$BatchSize"
     )
 }
 

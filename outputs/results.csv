@@ -1,6 +1,4 @@
-﻿systeme,n_samples,accuracy_stem,accuracy_segmentation,taux_invalides,taux_fallback,taux_rejet_confiance,couverture,sur_stemming,sous_stemming,temps_moyen_ms
-(1) Baseline à règles,200,63.0,62.5,0.0,0.0,0.0,100.0,37.0,0.0,0.082
-(2) LLM seul,200,84.5,83.0,5.0,0.0,0.0,100.0,8.0,5.5,2169.577
-(3) LLM + aval,200,87.5,86.0,0.0,4.0,0.0,100.0,9.0,3.5,2293.731
-(4) LLM + aval + probabiliste,200,88.0,86.5,0.0,4.0,0.0,100.0,8.0,4.0,2335.871
-(5) LLM + amont + aval + probabiliste,200,86.77,85.19,0.0,0.0,5.5,94.5,5.29,7.94,142.431
+﻿systeme,n_samples,accuracy_stem,ic95_inf,ic95_sup,accuracy_segmentation,taux_invalides,taux_fallback,couverture,sur_stemming,sous_stemming,temps_moyen_ms
+(1) Baseline à règles,1000,64.7,61.69,67.6,64.4,0.0,0.0,100.0,35.0,0.0,0.068
+(2) LLM seul,1000,84.3,81.91,86.42,83.4,5.0,0.0,100.0,7.8,5.2,137.329
+(3) LLM + filtre vocabulaire,1000,89.0,86.91,90.79,88.1,0.0,13.0,100.0,10.1,0.7,137.338
